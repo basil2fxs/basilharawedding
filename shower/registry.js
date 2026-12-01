@@ -91,9 +91,13 @@
     fresh = {};
     listEl.textContent = '';
     listEl.appendChild(frag);
-    if (!items.length) countEl.textContent = 'The list is being prepared';
-    else if (!free) countEl.textContent = 'Every gift has been chosen';
-    else countEl.textContent = free + ' of ' + items.length + ' still to choose';
+    if (!items.length) status('The list is being prepared');
+    else if (!free) status('Every gift has been chosen');
+    else status('');
+  }
+  function status(text) {                              // the small line above the list; hidden when there is nothing to say
+    countEl.textContent = text;
+    countEl.hidden = !text;
   }
   function notice(text, warn) {
     noticeEl.textContent = text;
@@ -122,7 +126,7 @@
     }).catch(function () {
       fails++;
       if (items) live(false);
-      else if (fails >= 2) { countEl.textContent = ''; failEl.hidden = false; }
+      else if (fails >= 2) { status(''); failEl.hidden = false; }
     }).then(function () {
       var wait = Date.now() - lastTouch > IDLE_AFTER ? POLL_IDLE : POLL;
       if (fails) wait = Math.min(POLL * Math.pow(2, fails - 1), 40000);
@@ -141,7 +145,7 @@
     }, { passive: true });
   });
   $('retry').addEventListener('click', function () {
-    fails = 0; failEl.hidden = true; countEl.textContent = 'Loading the list...'; refresh();
+    fails = 0; failEl.hidden = true; status('Loading the list...'); refresh();
   });
 
   // ---- the card
