@@ -33,6 +33,7 @@
 
   var items = null, shown = '', fresh = {}, sending = false, timer = null, fails = 0, lastTouch = Date.now();
   var mode = null, current = null, opener = null;
+  var info = $('info'), infoEyebrow = $('info-eyebrow'), infoTitle = $('info-title'), infoDesc = $('info-desc'), infoLinks = $('info-links'), infoClose = $('info-close'), infoFrom = null;
 
   // ---- talking to the Sheet
   function call(action, extra) {
@@ -79,11 +80,13 @@
       if (fresh[it.id]) { li.className += ' is-new'; }
       var main = el('span', 'gift-main');
       main.appendChild(el('span', 'gift-name', it.name));
-      if (typeof it.link === 'string' && /^https:\/\//.test(it.link) && (!it.taken || it.mine)) {
-        var a = el('a', 'gift-link', 'See the one we have in mind');
-        a.href = it.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.setAttribute('aria-label', 'See the ' + it.name + ' we have in mind (opens in a new tab)');
-        main.appendChild(a);
+      var links = linksOf(it), desc = descOf(it);
+      if ((links.length || desc) && (!it.taken || it.mine)) {       // the hosts added a note or a link: one tap shows it
+        var more = el('button', 'gift-link', links.length > 1 ? 'See the ones we have in mind' : 'See the one we have in mind');
+        more.type = 'button';
+        more.setAttribute('aria-label', 'See the ' + it.name + ' we have in mind');
+        more.addEventListener('click', function () { openInfo(it, more); });
+        main.appendChild(more);
       }
       li.appendChild(main);
       var side = el('span', 'gift-side'), b;
@@ -166,6 +169,44 @@
     fails = 0; failEl.hidden = true; status('Loading the list...'); refresh();
   });
 
+  // ---- what the hosts have in mind for a gift: their description and the links they added
+  function linksOf(it) {
+    var a = Array.isArray(it.links) ? it.links : (it.link ? [it.link] : []);
+    return a.filter(function (u) { return typeof u === 'string' && /^https:\/\/\S+$/.test(u); }).slice(0, 5);
+  }
+  function descOf(it) { return typeof it.desc === 'string' ? it.desc.trim().slice(0, 400) : ''; }
+  function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+  function openInfo(it, from) {
+    var links = linksOf(it), desc = descOf(it);
+    infoFrom = from || null;
+    infoEyebrow.textContent = links.length > 1 ? 'The ones we have in mind' : 'The one we have in mind';
+    infoTitle.textContent = it.name;
+    infoDesc.textContent = desc; infoDesc.hidden = !desc;
+    infoLinks.textContent = '';
+    links.forEach(function (u, i) {
+      var host = hostOf(u), a = el('a', 'btn primary');
+      a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.appendChild(el('span', null, links.length > 1 ? 'Option ' + (i + 1) : 'View it'));
+      if (host) a.appendChild(el('small', null, host));
+      a.setAttribute('aria-label', (links.length > 1 ? 'Option ' + (i + 1) : 'View it') + (host ? ' on ' + host : '') + ' (opens in a new tab)');
+      infoLinks.appendChild(a);
+    });
+    infoLinks.hidden = !links.length;
+    info.hidden = false;
+    document.body.classList.add('locked');
+    info.querySelector('.sheet-card').scrollTop = 0;
+    infoClose.focus();
+  }
+  function closeInfo() {
+    if (info.hidden) return;
+    info.hidden = true;
+    document.body.classList.remove('locked');
+    if (infoFrom && document.body.contains(infoFrom)) infoFrom.focus();
+    infoFrom = null;
+  }
+  infoClose.addEventListener('click', closeInfo);
+  info.addEventListener('click', function (e) { if (e.target === info) closeInfo(); });
+
   // ---- the card
   function say(text) { sheetMsg.textContent = text || ''; sheetMsg.hidden = !text; }
   function openSheet(m, it, from) {
@@ -204,7 +245,10 @@
   }
   cancelBtn.addEventListener('click', closeSheet);
   sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (!info.hidden) closeInfo(); else if (!sheet.hidden) closeSheet();
+  });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -246,7 +290,7 @@
         okBtn.disabled = false; cancelBtn.disabled = false;
         say('Busy right now. Please try again shortly.');
       } else if (j && j.message === 'not yours') {
-        onlyClose('Chosen on another phone. Use "Undo or change a choice" first.');
+        onlyClose('Chosen on another phone. Tap "Undo or change it" first.');
       } else {
         okBtn.disabled = false; cancelBtn.disabled = false;
         say('That did not save. Please try again.');

@@ -16,7 +16,7 @@ body.is-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 [hidden]{display:none!important}
 p,h1,ul{margin:0;padding:0}
 ul{list-style:none}
-button,input{font:inherit;color:inherit}
+button,input,textarea{font:inherit;color:inherit}
 
 .statusbar{position:sticky;top:0;z-index:15;padding:calc(.4rem + env(safe-area-inset-top,0px)) var(--gut-r) .4rem var(--gut);
   background:rgba(248,248,247,.96);border-bottom:1px solid var(--rule);display:flex;align-items:center;justify-content:space-between;gap:.5rem}
@@ -74,7 +74,14 @@ button,input{font:inherit;color:inherit}
 .field{display:flex;flex-direction:column;gap:.3rem}
 .field label{font-size:.7rem;letter-spacing:.22em;text-transform:uppercase}
 .field input{width:100%;min-height:2.9rem;padding:.2rem .65rem;border:1px solid var(--olive-soft);border-radius:0;background:#fff;font-size:1.05rem;letter-spacing:.03em}
-.field input:focus{outline:2px solid var(--olive);outline-offset:0}
+.field input:focus,.field textarea:focus{outline:2px solid var(--olive);outline-offset:0}
+.field input.is-bad{border-color:var(--rose)}
+.field textarea{display:block;width:100%;min-height:5.2rem;padding:.55rem .65rem;border:1px solid var(--olive-soft);border-radius:0;background:#fff;font-size:1.05rem;letter-spacing:.03em;line-height:1.45;resize:vertical}
+.links{display:flex;flex-direction:column;gap:.4rem}
+.linkrow{display:flex;align-items:stretch;gap:.35rem}
+.linkrow input{flex:1;min-width:0}
+.btn.mini{flex:none;min-height:2.9rem;padding:.1rem .6rem 0 calc(.6rem + .12em);font-size:.66rem;letter-spacing:.12em}
+.btn.addlink{align-self:flex-start;margin-top:.1rem}
 .note{font-style:italic;font-weight:300;font-size:.86rem;letter-spacing:.03em}
 .note.is-bad{color:var(--rose);font-weight:400}
 .acts{display:flex;flex-wrap:wrap;gap:.5rem}

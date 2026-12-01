@@ -30,7 +30,7 @@
 // (/shower/hara) can rename, add, remove and reorder gifts and headings through "reg.admin...." calls.
 // Version 9 (2 Dec 2026): the editing page has Undo and Redo. The history of the list is kept in a hidden
 // tab of the Sheet, so it is there on any phone and after the page is closed.
-var VERSION = 9;
+var VERSION = 10;
 
 var BACKUP_NAME = 'Wedding RSVPs.csv';
 var FALLBACK_BACKUP_NAME = 'Wedding RSVPs (form fallback).csv';
@@ -229,7 +229,7 @@ function installTriggers() {
 // To free a gift by hand, clear its "Chosen by" cell. To mark one as taken by hand, type a name there.
 // Changes show on the page within about 20 seconds. Columns D and E (hidden) are the page's own notes.
 var REG_TAB = 'Bridal shower gifts';
-var REG_HEADER = ['Gift', 'Chosen by', 'When', 'Device', 'Id', 'Link'];
+var REG_HEADER = ['Gift', 'Chosen by', 'When', 'Device', 'Id', 'Link', 'Description'];
 var REG_KEY = 'ca0b274819efb40d0340ea2963d6dcc7';       // sent by the page; visible in its source, so not a secret (see SITE_KEY)
 var REG_LIMITS = { device_hour: 30, all_10min: 300, held: 5, find_hour: 12 };
 var REG_SEED = ['Set of double wall glass coffee mugs', 'Throw Blankets', 'Water jug', 'Flower vase',
@@ -238,6 +238,7 @@ var REG_SEED = ['Set of double wall glass coffee mugs', 'Throw Blankets', 'Water
                 'Food Storage containers', 'Bedside table lamps'];
 var REG_ID = /^g[a-z0-9]{6,12}$/;
 var REG_LINK = /^https:\/\/[^\s<>"']{4,600}$/;        // a gift's link must be an ordinary https address
+var REG_MAX_LINKS = 5, REG_DESC_MAX = 400;           // column F holds up to five links, one per line; column G a short description
 // The editing page proves itself with a long random key that only the hosts' private link carries.
 // Only its SHA-256 fingerprint is kept here, so reading this file gives nobody the key.
 var REG_ADMIN_HASH = 'cfd5f5c45d38a9c48907e40c836b98e2557c837baef0a7a3a44a76df8c180ccc';
@@ -290,7 +291,7 @@ function registry_(data) {
       if (row.t) { sh.getRange(row.r, 2, 1, 3).clearContent(); row.t = 0; row.d = ''; }
     }
     SpreadsheetApp.flush();
-    cache.put('reg:rows', JSON.stringify(rows), 20);
+    cache.put('reg:rows2', JSON.stringify(rows), 20);
     return { result: 'ok', items: regView_(rows, device) };
   } finally {
     lock.releaseLock();
@@ -322,7 +323,7 @@ function regFind_(data, device) {
         if (x.d !== device) { sh.getRange(x.r, 4).setNumberFormat('@').setValue(device); x.d = device; }
       });
       SpreadsheetApp.flush();
-      cache.put('reg:rows', JSON.stringify(rows), 20);
+      cache.put('reg:rows2', JSON.stringify(rows), 20);
     }
     return { result: found ? 'ok' : 'none', found: found, items: regView_(rows, device) };
   } finally {
@@ -338,7 +339,8 @@ function regView_(rows, device) {
   return rows.map(function (x) {
     if (x.h) return { head: true, name: x.name };
     var v = { id: x.id, name: x.name, taken: !!x.t, mine: !!x.t && x.d === device };
-    if (x.u) v.link = x.u;
+    if (x.u && x.u.length) { v.links = x.u; v.link = x.u[0]; }      // "link" is for a page still open from before version 10
+    if (x.n) v.desc = x.n;
     return v;
   });
 }
@@ -346,7 +348,7 @@ function regView_(rows, device) {
 // The list, from the cache when it is under 20 seconds old (the page asks every few seconds).
 function regState_() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('reg:rows');
+  var hit = cache.get('reg:rows2');
   if (hit) { try { return JSON.parse(hit); } catch (err) {} }
   var rows = regLoad_(false);
   if (!rows) {                                   // the tab or an id has to be written first: only under the lock
@@ -354,7 +356,7 @@ function regState_() {
     if (!lock.tryLock(20000)) return [];
     try { rows = regLoad_(true); SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
   }
-  cache.put('reg:rows', JSON.stringify(rows), 20);
+  cache.put('reg:rows2', JSON.stringify(rows), 20);
   return rows;
 }
 
@@ -392,11 +394,25 @@ function regLoad_(canWrite) {
       sh.getRange(i + 2, 5).setNumberFormat('@').setValue(id);
     }
     seen[id] = true;
-    var link = String(vals[i][5] == null ? '' : vals[i][5]).trim();
     rows.push({ r: i + 2, id: id, name: gift, t: String(vals[i][1] == null ? '' : vals[i][1]).trim() ? 1 : 0,
-                d: String(vals[i][3] || '').trim(), u: REG_LINK.test(link) ? link : '' });
+                d: String(vals[i][3] || '').trim(), u: regLinks_(vals[i][5]), n: regDesc_(vals[i][6]) });
   }
   return rows;
+}
+
+// A gift's links: https addresses only, no repeats, five at most. Given as a list, or as text with one per line.
+function regLinks_(v) {
+  var parts = Array.isArray(v) ? v : String(v == null ? '' : v).split(/\s+/), out = [];
+  for (var i = 0; i < parts.length && out.length < REG_MAX_LINKS; i++) {
+    var u = String(parts[i] == null ? '' : parts[i]).trim();
+    if (REG_LINK.test(u) && out.indexOf(u) < 0) out.push(u);
+  }
+  return out;
+}
+// A gift's description: plain text, a few short lines at most.
+function regDesc_(v) {
+  return String(v == null ? '' : v).replace(/^'/, '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, REG_DESC_MAX);
 }
 
 // ---------------------------------------------------------------- the hosts' editing page (/shower/hara)
@@ -449,9 +465,9 @@ function regAdmin_(data) {
     }
     if (touched) regHistWrite_(h);
     SpreadsheetApp.flush();
-    cache.put('reg:rows', JSON.stringify(rows), 20);
+    cache.put('reg:rows2', JSON.stringify(rows), 20);
     return { result: stale ? 'stale' : 'ok', rev: regRev_(rows), undo: h.p > 0, redo: h.p < h.list.length - 1, items: rows.map(function (x) {
-      return x.h ? { head: true, name: x.name } : { id: x.id, name: x.name, link: x.u || '', taken: !!x.t };
+      return x.h ? { head: true, name: x.name } : { id: x.id, name: x.name, links: x.u, link: x.u[0] || '', desc: x.n || '', taken: !!x.t };
     }) };
   } finally {
     lock.releaseLock();
@@ -459,18 +475,23 @@ function regAdmin_(data) {
 }
 
 // ---- the list's history, for Undo and Redo on the editing page
-// A hidden tab holds up to 60 earlier versions of the list (names, order and links; never who chose what),
+// A hidden tab holds up to 60 earlier versions of the list (names, order, links and descriptions; never who chose what),
 // a pointer to the one in use, and the choices of any gift that was deleted while a guest had chosen it,
 // so that undoing the deletion brings the guest's choice back with it.
 var REG_HIST_TAB = 'Bridal shower history';
 var REG_HIST_MAX = 60;
 
 function regSnap_(rows) {
-  return JSON.stringify(rows.map(function (x) { return x.h ? ['#', x.name] : [x.id, x.name, x.u || '']; }));
+  return JSON.stringify(rows.map(function (x) {
+    if (x.h) return ['#', x.name];
+    var r = [x.id, x.name, x.u.join('\n')];
+    if (x.n) r.push(x.n);
+    return r;
+  }));
 }
 function regFromSnap_(snap) {
   var a = []; try { a = JSON.parse(snap) || []; } catch (err) {}
-  return a.map(function (r) { return r[0] === '#' ? { head: true, name: r[1] } : { id: r[0], name: r[1], link: r[2] || '' }; });
+  return a.map(function (r) { return r[0] === '#' ? { head: true, name: r[1] } : { id: r[0], name: r[1], links: String(r[2] || '').split('\n'), desc: r[3] || '' }; });
 }
 function regHist_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(REG_HIST_TAB);
@@ -492,7 +513,7 @@ function regHistWrite_(h) {
   if (h.list.length) sh.getRange(2, 1, h.list.length, 2).setNumberFormat('@').setValues(h.list.map(function (j) { return ['', j]; }));
 }
 
-// A short fingerprint of the list's names, order and links (not of who chose what).
+// A short fingerprint of the list's names, order, links and descriptions (not of who chose what).
 function regRev_(rows) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, regSnap_(rows))).slice(0, 16);
 }
@@ -511,7 +532,7 @@ function regAdminWrite_(list, grave) {
     var x = list[i] || {};
     var name = String(x.name == null ? '' : x.name).replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '').slice(0, 80);
     if (!name) continue;
-    if (x.head) { out.push(['# ' + name, '', '', '', '', '']); continue; }
+    if (x.head) { out.push(['# ' + name, '', '', '', '', '', '']); continue; }
     var id = String(x.id || ''), was = keep[id];
     if (!was || used[id]) {
       was = null;
@@ -522,9 +543,16 @@ function regAdminWrite_(list, grave) {
       }
     }
     used[id] = true;
-    var link = String(x.link == null ? '' : x.link).trim();
-    if (link && !REG_LINK.test(link)) return 'link';
-    out.push([s_(name), was ? s_(was[1]) : '', was ? was[2] : '', was ? String(was[3] || '') : '', id, link]);
+    var given = Array.isArray(x.links) ? x.links : [x.link], links = [];
+    for (var g = 0; g < given.length; g++) {
+      var link = String(given[g] == null ? '' : given[g]).trim();
+      if (!link) continue;
+      if (!REG_LINK.test(link)) return 'link';
+      if (links.indexOf(link) < 0 && links.length < REG_MAX_LINKS) links.push(link);
+    }
+    // a page still open from before version 10 sends no description: keep the one that is there
+    var desc = x.desc === undefined ? regDesc_(was ? was[6] : '') : regDesc_(x.desc);
+    out.push([s_(name), was ? s_(was[1]) : '', was ? was[2] : '', was ? String(was[3] || '') : '', id, links.join('\n'), s_(desc)]);
   }
   for (var k in keep) {
     if (used[k] || !String(keep[k][1] == null ? '' : keep[k][1]).trim()) continue;
@@ -535,7 +563,7 @@ function regAdminWrite_(list, grave) {
   if (old.length) sh.getRange(2, 1, old.length, W).clearContent();
   if (out.length) {
     sh.getRange(2, 1, out.length, 2).setNumberFormat('@');
-    sh.getRange(2, 4, out.length, 3).setNumberFormat('@');
+    sh.getRange(2, 4, out.length, 4).setNumberFormat('@');
     sh.getRange(2, 1, out.length, W).setValues(out);
   }
   return null;

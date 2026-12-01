@@ -7,7 +7,7 @@
   'use strict';
   var ENDPOINT = 'https://script.google.com/macros/s/AKfycbz0TIfGQ7qWjgpPPzbpSnYjXHbc8iI9wAlRGft28kQu6gDPoObPah_OceLbqbDEwHNn/exec';
   var KEY = 'ca0b274819efb40d0340ea2963d6dcc7';
-  var LINK_OK = /^https:\/\/[^\s<>"']{4,600}$/;
+  var LINK_OK = /^https:\/\/[^\s<>"']{4,600}$/, MAX_LINKS = 5;
 
   var $ = function (id) { return document.getElementById(id); };
   var listEl = $('rows'), statusEl = $('status'), gateEl = $('gate'), appEl = $('app');
@@ -67,7 +67,8 @@
     hist(j);
     rev = String(j.rev || '');
     items = (j.items || []).map(function (x) {
-      return { key: ++uid, head: !!x.head, id: x.id || '', name: String(x.name || ''), link: x.link || '', taken: !!x.taken };
+      var links = (Array.isArray(x.links) ? x.links : (x.link ? [x.link] : [])).filter(function (u) { return LINK_OK.test(u); });
+      return { key: ++uid, head: !!x.head, id: x.id || '', name: String(x.name || ''), links: links, desc: String(x.desc || ''), taken: !!x.taken };
     });
   }
 
@@ -88,7 +89,7 @@
     if (navigator.onLine === false) { status('No connection. This will save when you are back online.', 'bad'); return; }
     saving = true; dirty = false; status('Saving...', 'busy');
     var sent = items.filter(function (x) { return x.name.replace(/\s+/g, ' ').trim(); });
-    var payload = sent.map(function (x) { return x.head ? { head: true, name: x.name } : { id: x.id, name: x.name, link: x.link }; });
+    var payload = sent.map(function (x) { return x.head ? { head: true, name: x.name } : { id: x.id, name: x.name, links: x.links, link: x.links[0] || '', desc: x.desc.trim() }; });
     call('reg.admin.save', { rev: rev, items: payload, step: pageId + '-' + stepSeq }, true).then(function (j) {
       saving = false;
       if (j && j.result === 'ok' && Array.isArray(j.items) && j.items.length === sent.length) {
@@ -138,9 +139,12 @@
     nm.className = 'nm' + (shown ? '' : ' is-empty');
     sub.textContent = '';
     if (!it.head) {
-      if (it.taken) { sub.appendChild(el('b', null, 'Chosen by a guest')); if (it.link) sub.appendChild(document.createTextNode('  ')); }
-      if (it.link) sub.appendChild(document.createTextNode('Link: ' + hostOf(it.link)));
-      else if (!it.taken) sub.appendChild(document.createTextNode('Tap to rename or add a link'));
+      var bits = [];
+      if (it.links.length) bits.push(it.links.length > 1 ? it.links.length + ' links' : 'Link: ' + hostOf(it.links[0]));
+      if (it.desc.trim()) bits.push('Description');
+      if (it.taken) { sub.appendChild(el('b', null, 'Chosen by a guest')); if (bits.length) sub.appendChild(document.createTextNode('  ')); }
+      if (bits.length) sub.appendChild(document.createTextNode(bits.join(' + ')));
+      else if (!it.taken) sub.appendChild(document.createTextNode('Tap to rename, or add a link or description'));
     }
     sub.hidden = it.head;
   }
@@ -216,29 +220,60 @@
     f1.appendChild(l1); f1.appendChild(i1); ed.appendChild(f1);
 
     if (!it.head) {
-      var f2 = el('div', 'field'), l2 = el('label', null, 'Web link (optional)'), i2 = el('input'), note = el('p', 'note');
-      i2.type = 'url'; i2.inputMode = 'url'; i2.maxLength = 600; i2.value = it.link; i2.id = 'lk-' + key; l2.htmlFor = i2.id;
-      i2.placeholder = 'Paste the product page link here'; i2.autocomplete = 'off'; i2.spellcheck = false;
-      i2.setAttribute('autocapitalize', 'off'); i2.setAttribute('autocorrect', 'off');
-      var openA = el('a', 'btn', 'Open link'); openA.target = '_blank'; openA.rel = 'noopener noreferrer';
-      var clearB = el('button', 'btn', 'Clear link'); clearB.type = 'button';
-      var showLink = function () {
-        var raw = i2.value.trim(), v = tidyLink(raw), good = LINK_OK.test(v);
-        if (!raw) { note.textContent = 'With a link, guests see "See the one we have in mind" under this gift.'; note.className = 'note'; }
-        else if (good) { note.textContent = 'Guests will see "See the one we have in mind", opening ' + hostOf(v) + '.'; note.className = 'note'; }
-        else { note.textContent = 'That is not a web link yet. It should start with https://'; note.className = 'note is-bad'; }
-        var next = good ? v : '';
-        openA.hidden = !good; if (good) openA.href = v;
-        clearB.hidden = !raw;
-        if (next !== it.link) { it.link = next; paintBar(it); changed('link' + key); }
+      // up to five web links, one box each
+      var f2 = el('div', 'field'), l2 = el('label', null, 'Web links (optional)'), box = el('div', 'links'), note = el('p', 'note');
+      var more = el('button', 'btn addlink', '+ Add another link'); more.type = 'button';
+      var raws = it.links.length ? it.links.slice() : [''];
+      var sync = function () {
+        var good = [], bad = false;
+        raws.forEach(function (r) {
+          var v = tidyLink(r);
+          if (!r.trim()) return;
+          if (!LINK_OK.test(v)) bad = true;
+          else if (good.indexOf(v) < 0 && good.length < MAX_LINKS) good.push(v);
+        });
+        note.className = 'note' + (bad ? ' is-bad' : '');
+        note.textContent = bad ? 'That is not a web link yet. It should start with https://'
+          : 'Guests tap "See the one we have in mind" under the gift to see the links and the description.';
+        more.hidden = raws.length >= MAX_LINKS || !raws[raws.length - 1].trim();
+        if (good.join('\n') !== it.links.join('\n')) { it.links = good; paintBar(it); changed('link' + key); }
       };
-      i2.addEventListener('input', showLink);
-      i2.addEventListener('blur', function () { var v = tidyLink(i2.value); if (LINK_OK.test(v)) i2.value = v; });
-      clearB.addEventListener('click', function () { i2.value = ''; showLink(); i2.focus(); });
-      var la = el('div', 'acts');
-      la.appendChild(openA); la.appendChild(clearB);
-      f2.appendChild(l2); f2.appendChild(i2); f2.appendChild(note); f2.appendChild(la); ed.appendChild(f2);
-      showLink();
+      var drawLinks = function (focusAt) {
+        box.textContent = '';
+        raws.forEach(function (r, i) {
+          var line = el('div', 'linkrow'), inp = el('input'), go = el('a', 'btn mini', 'Open'), rm = el('button', 'btn mini', 'Remove');
+          inp.type = 'url'; inp.inputMode = 'url'; inp.maxLength = 600; inp.value = r; inp.autocomplete = 'off'; inp.spellcheck = false;
+          inp.placeholder = i ? 'Paste another link here' : 'Paste the product page link here';
+          inp.setAttribute('aria-label', 'Web link ' + (i + 1)); if (!i) { inp.id = 'lk-' + key; l2.htmlFor = inp.id; }
+          inp.setAttribute('autocapitalize', 'off'); inp.setAttribute('autocorrect', 'off');
+          go.target = '_blank'; go.rel = 'noopener noreferrer'; go.setAttribute('aria-label', 'Open link ' + (i + 1) + ' in a new tab');
+          rm.type = 'button'; rm.setAttribute('aria-label', 'Remove link ' + (i + 1));
+          var paint = function () {
+            var v = tidyLink(inp.value), ok = LINK_OK.test(v);
+            go.hidden = !ok; if (ok) go.href = v;
+            rm.hidden = !(inp.value.trim() || raws.length > 1);
+            inp.className = inp.value.trim() && !ok ? 'is-bad' : '';
+          };
+          inp.addEventListener('input', function () { raws[i] = inp.value; paint(); sync(); });
+          inp.addEventListener('blur', function () { var v = tidyLink(inp.value); if (LINK_OK.test(v) && v !== inp.value) { inp.value = v; raws[i] = v; } });
+          rm.addEventListener('click', function () {
+            if (raws.length > 1) raws.splice(i, 1); else raws[0] = '';
+            stepKind = ''; drawLinks(Math.min(i, raws.length - 1)); sync();
+          });
+          line.appendChild(inp); line.appendChild(go); line.appendChild(rm); box.appendChild(line); paint();
+          if (focusAt === i) inp.focus();
+        });
+      };
+      more.addEventListener('click', function () { raws.push(''); drawLinks(raws.length - 1); sync(); });
+      f2.appendChild(l2); f2.appendChild(box); f2.appendChild(more); f2.appendChild(note); ed.appendChild(f2);
+      drawLinks(-1); sync();
+
+      var f3 = el('div', 'field'), l3 = el('label', null, 'Description (optional)'), ta = el('textarea');
+      ta.rows = 3; ta.maxLength = 400; ta.value = it.desc; ta.id = 'ds-' + key; l3.htmlFor = ta.id;
+      ta.placeholder = 'For example: the white one, in the large size';
+      ta.setAttribute('autocapitalize', 'sentences');
+      ta.addEventListener('input', function () { it.desc = ta.value; paintBar(it); changed('desc' + key); });
+      f3.appendChild(l3); f3.appendChild(ta); ed.appendChild(f3);
     }
 
     var foot = el('div', 'foot'), del = el('button', 'btn delete', 'Delete'), done = el('button', 'btn save', 'Save');
@@ -283,7 +318,7 @@
   }
   function addAt(index, head) {
     closeOpen();
-    var it = { key: ++uid, head: head, id: '', name: '', link: '', taken: false };
+    var it = { key: ++uid, head: head, id: '', name: '', links: [], desc: '', taken: false };
     items.splice(index, 0, it); render(); open(it.key);
   }
   function addGiftUnder(headKey) {

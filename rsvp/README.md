@@ -157,3 +157,5 @@ private editing page (`shower/hara/`) lets the hosts rename, add, remove and reo
 opened from their private link: the key travels after the `#` and only its SHA-256 fingerprint is in `Code.gs`.
 Version 9: the editing page has Undo and Redo; up to 60 earlier versions of the list (never who chose what) are
 kept in a hidden tab of the Sheet, so the history is the same on any phone.
+Version 10: a gift can carry up to five links (column F, one per line) and a short description (column G);
+guests open them in a pop-up from "See the one we have in mind".
