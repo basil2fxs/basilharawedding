@@ -2,7 +2,7 @@
    ivory paper, olive lettering, sage sprigs, blush and lilac flowers. One centred column. */
 :root{
   color-scheme: light;
-  --paper:#FAF8F2;
+  --paper:#F2F2EB;
   --ground:#EFEDE3;
   --olive:#5C6230;
   --olive-soft:#7F8456;
@@ -22,17 +22,22 @@ p,h1,h2,ul{margin:0;padding:0}
 ul{list-style:none}
 button,input{font:inherit;color:inherit}
 
-.page{max-width:34rem;margin:0 auto;min-height:100vh;min-height:100dvh;background:var(--paper);
-  padding-block:max(1.25rem,env(safe-area-inset-top,0px)) max(2rem,env(safe-area-inset-bottom,0px));
-  padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px));
-  display:flex;flex-direction:column;gap:1.5rem}
+.page{max-width:34rem;margin:0 auto;min-height:100vh;min-height:100dvh;background:var(--paper);display:flex;flex-direction:column}
+.invite{margin:0;line-height:0}
+.invite img{display:block;width:100%;height:auto}
+.body{flex:1;display:flex;flex-direction:column;gap:1.5rem;
+  padding-block:.5rem max(2rem,env(safe-area-inset-bottom,0px));
+  padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px))}
 @media (min-width:40rem){
   body{padding:2.5rem 1rem}
-  .page{min-height:0;padding:2.25rem 3rem 2.5rem;box-shadow:0 1px 2px rgba(60,64,30,.08),0 18px 50px rgba(60,64,30,.10);outline:1px solid var(--line);outline-offset:-10px}
+  .page{min-height:0;box-shadow:0 1px 2px rgba(60,64,30,.08),0 18px 50px rgba(60,64,30,.10)}
+  .body{padding:.5rem 3rem 2.5rem}
 }
 
 /* ---- heading, set like the invite */
-.head{text-align:center;display:flex;flex-direction:column;align-items:center;gap:.5rem}
+.head{text-align:center;display:flex;flex-direction:column;align-items:center;gap:.6rem}
+.divider{width:10rem;margin-bottom:.4rem}
+h1.caps-title{margin:0;line-height:1.1}
 .garland{display:block;width:min(100%,24rem);height:auto}
 .lead-in{font-style:italic;letter-spacing:.14em;font-size:1.05rem;color:var(--olive-soft)}
 h1{font-weight:400;display:flex;flex-direction:column;align-items:center;line-height:1}
@@ -42,7 +47,7 @@ h1{font-weight:400;display:flex;flex-direction:column;align-items:center;line-he
   font-size:.82rem;letter-spacing:.24em;text-transform:uppercase;font-weight:600}
 .date span{border-block:1px solid var(--line);padding:.42rem 0 .36rem .24em;white-space:nowrap}
 .date b{font-size:2.3rem;font-weight:400;letter-spacing:.04em;line-height:1}
-.how{max-width:25rem;margin-top:.75rem;font-size:1.2rem;text-wrap:pretty}
+.how{max-width:25rem;margin-top:.2rem;font-size:1.2rem;text-wrap:pretty}
 .how em{font-weight:600}
 
 /* ---- the note that confirms a choice */
