@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap">
-<link rel="stylesheet" href="registry.css?v=6">
+<link rel="stylesheet" href="registry.css?v=7">
 </head>
 <body>
 <main class="page">
@@ -39,6 +39,7 @@
       <p class="lead-in">Kindly choose from our</p>
       <h1 class="title">Gift <span>Registry</span></h1>
       <p class="how">Tap <em>Choose</em> to pick your gift. It then shows as taken.</p>
+      <button class="textlink" type="button" id="find">Changed your mind? Find your gift</button>
     </header>
 
     <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
@@ -65,9 +66,9 @@
     <h2 id="sheet-title"></h2>
     <form id="claim-form" novalidate>
       <div class="field" id="name-field">
-        <label for="guest-name">Your name</label>
+        <label for="guest-name">Your full name</label>
         <input id="guest-name" name="name" type="text" maxlength="60" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="done">
-        <p class="hint">Your name stays private. Other guests only see that the gift is taken.</p>
+        <p class="hint" id="name-hint">Your name stays private. Other guests only see that the gift is taken.</p>
       </div>
       <p class="sheet-msg" id="sheet-msg" role="alert" hidden></p>
       <button class="btn primary" type="submit" id="sheet-ok">Save my choice</button>
@@ -76,6 +77,6 @@
   </div>
 </div>
 <noscript><p class="noscript">This page needs JavaScript to show the gift list.</p></noscript>
-<script src="registry.js?v=4"></script>
+<script src="registry.js?v=5"></script>
 </body>
 </html>

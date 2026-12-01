@@ -24,7 +24,8 @@
 // Version 5 (1 Dec 2026): the gift registry for Hara's bridal shower (basilharawedding.com/shower) lives at the
 // bottom of this file. Its calls carry "a": "reg...." and are answered before the reply code below is reached,
 // which is otherwise unchanged.
-var VERSION = 5;
+// Version 6 (1 Dec 2026): "reg.find" lets a guest get their gift back on any phone by typing the name they chose under.
+var VERSION = 6;
 
 var BACKUP_NAME = 'Wedding RSVPs.csv';
 var FALLBACK_BACKUP_NAME = 'Wedding RSVPs (form fallback).csv';
@@ -224,14 +225,14 @@ function installTriggers() {
 var REG_TAB = 'Bridal shower gifts';
 var REG_HEADER = ['Gift', 'Chosen by', 'When', 'Device', 'Id'];
 var REG_KEY = 'ca0b274819efb40d0340ea2963d6dcc7';       // sent by the page; visible in its source, so not a secret (see SITE_KEY)
-var REG_LIMITS = { device_hour: 30, all_10min: 300, held: 5 };
+var REG_LIMITS = { device_hour: 30, all_10min: 300, held: 5, find_hour: 12 };
 var REG_SEED = ['Set of double wall glass coffee mugs', 'Throw Blankets', 'Water jug', 'Flower vase',
                 'Bathroom handtowels', 'Kitchen towels', 'Cheese board', 'Platers or salad bowls',
                 'Front door mat', 'Oven mits', 'Matching Aprons', 'Baking utensils',
                 'Food Storage containers', 'Bedside table lamps'];
 var REG_ID = /^g[a-z0-9]{6,12}$/;
 
-// A registry call is JSON with "a": "reg.list" | "reg.claim" | "reg.release". Anything else is a wedding reply.
+// A registry call is JSON with "a": "reg.list" | "reg.claim" | "reg.release" | "reg.find". Anything else is a wedding reply.
 function registryCall_(e) {
   var data;
   try { data = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return null; }
@@ -245,6 +246,7 @@ function registry_(data) {
   var device = String(data.d || '');
   if (!/^[a-z0-9]{8,40}$/.test(device)) return { result: 'error', message: 'bad device' };
   if (data.a === 'reg.list') return { result: 'ok', items: regView_(regState_(), device) };
+  if (data.a === 'reg.find') return regFind_(data, device);
   if (data.a !== 'reg.claim' && data.a !== 'reg.release') return { result: 'error', message: 'unknown' };
 
   var id = String(data.id || '');
@@ -283,6 +285,42 @@ function registry_(data) {
     lock.releaseLock();
   }
 }
+
+// "Find your gift": a guest on a different phone, or whose browser has forgotten them, types the name they
+// chose under. Gifts saved under that name become theirs on this phone, so the page offers Undo again.
+// Nobody has to remember anything but their own name, and nobody has to ask the hosts to free a gift.
+function regFind_(data, device) {
+  var want = regNorm_(data.name);
+  if (want.length < 1 || want.length > 60) return { result: 'error', message: 'name' };
+  var cache = CacheService.getScriptCache();
+  if (bump_(cache, 'rga:' + Math.floor(Date.now() / 600000), 660) > REG_LIMITS.all_10min) return { result: 'error', message: 'busy' };
+  var hour = Utilities.formatDate(new Date(), 'Australia/Perth', 'yyyyMMddHH');
+  if (bump_(cache, 'rgf:' + device + ':' + hour, 3700) > REG_LIMITS.find_hour) return { result: 'error', message: 'too many' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { result: 'error', message: 'busy' };
+  try {
+    var rows = regLoad_(true), found = 0;
+    if (rows.length) {
+      var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REG_TAB);
+      var last = sh.getLastRow();
+      var names = sh.getRange(2, 2, last - 1, 1).getValues();
+      rows.forEach(function (x) {
+        if (!x.t || regNorm_(names[x.r - 2][0]) !== want) return;
+        found++;
+        if (x.d !== device) { sh.getRange(x.r, 4).setNumberFormat('@').setValue(device); x.d = device; }
+      });
+      SpreadsheetApp.flush();
+      cache.put('reg:rows', JSON.stringify(rows), 20);
+    }
+    return { result: found ? 'ok' : 'none', found: found, items: regView_(rows, device) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Names are compared without regard to capitals or extra spaces.
+function regNorm_(v) { return String(v == null ? '' : v).replace(/^'/, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 // What a page may know: the gifts, which are taken, and which of them this device chose. No names.
 function regView_(rows, device) {

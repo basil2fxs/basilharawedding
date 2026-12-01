@@ -12,7 +12,9 @@
   var listEl = $('gifts'), countEl = $('count'), failEl = $('fail'), noticeEl = $('notice');
   var liveEl = $('live'), liveText = $('live-text');
   var sheet = $('sheet'), sheetTitle = $('sheet-title'), sheetEyebrow = $('sheet-eyebrow'), sheetMsg = $('sheet-msg');
-  var form = $('claim-form'), nameField = $('name-field'), nameInput = $('guest-name'), okBtn = $('sheet-ok'), cancelBtn = $('sheet-cancel');
+  var form = $('claim-form'), nameField = $('name-field'), nameInput = $('guest-name'), nameHint = $('name-hint'), okBtn = $('sheet-ok'), cancelBtn = $('sheet-cancel');
+  var HINT_CLAIM = 'Your name stays private. Other guests only see that the gift is taken.';
+  var HINT_FIND = 'Type your name the way you did when you chose. Your gift will then show Undo beside it.';
 
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -144,6 +146,7 @@
       if (wasIdle) refresh();
     }, { passive: true });
   });
+  $('find').addEventListener('click', function () { openSheet('find', null, $('find')); });
   $('retry').addEventListener('click', function () {
     fails = 0; failEl.hidden = true; status('Loading the list...'); refresh();
   });
@@ -154,11 +157,12 @@
     mode = m; current = it; opener = from || null;
     say('');
     nameField.className = 'field';
-    sheetTitle.textContent = it.name;
-    if (m === 'claim') {
-      sheetEyebrow.textContent = 'You are choosing';
+    sheetTitle.textContent = m === 'find' ? 'Find your gift' : it.name;
+    if (m === 'claim' || m === 'find') {
+      sheetEyebrow.textContent = m === 'find' ? 'Already chose a gift?' : 'You are choosing';
+      nameHint.textContent = m === 'find' ? HINT_FIND : HINT_CLAIM;
       nameField.hidden = false; okBtn.hidden = false;
-      okBtn.textContent = 'Save my choice'; cancelBtn.textContent = 'Cancel';
+      okBtn.textContent = m === 'find' ? 'Find my gift' : 'Save my choice'; cancelBtn.textContent = 'Cancel';
       nameInput.value = store.get('hs.name') || '';
     } else {
       sheetEyebrow.textContent = 'Give this gift back?';
@@ -168,7 +172,7 @@
     okBtn.disabled = false; cancelBtn.disabled = false;
     sheet.hidden = false;
     document.body.classList.add('locked');
-    if (m === 'claim' && !nameInput.value) nameInput.focus(); else okBtn.focus();
+    if (m !== 'release' && !nameInput.value) nameInput.focus(); else okBtn.focus();
   }
   function closeSheet() {
     if (sending) return;
@@ -189,9 +193,9 @@
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (sending || !current) return;
-    var it = current, claiming = mode === 'claim', name = '';
-    if (claiming) {
+    if (sending || (!current && mode !== 'find')) return;
+    var it = current, claiming = mode === 'claim', finding = mode === 'find', name = '';
+    if (claiming || finding) {
       name = nameInput.value.replace(/\s+/g, ' ').trim();
       if (!name) { nameField.className = 'field is-bad'; say('Please type your name first.'); nameInput.focus(); return; }
       nameField.className = 'field';
@@ -199,12 +203,21 @@
     }
     say('');
     sending = true; okBtn.disabled = true; cancelBtn.disabled = true;
-    var label = okBtn.textContent; okBtn.textContent = 'Saving...';
-    call(claiming ? 'reg.claim' : 'reg.release', claiming ? { id: it.id, name: name } : { id: it.id }).then(function (j) {
+    var label = okBtn.textContent; okBtn.textContent = finding ? 'Looking...' : 'Saving...';
+    var req = finding ? call('reg.find', { name: name }) : call(claiming ? 'reg.claim' : 'reg.release', claiming ? { id: it.id, name: name } : { id: it.id });
+    req.then(function (j) {
       sending = false; okBtn.textContent = label;
-      if (j && Array.isArray(j.items)) { fresh[it.id] = 1; take(j.items); }
+      if (j && Array.isArray(j.items)) { if (it) fresh[it.id] = 1; take(j.items); }
       var r = j && j.result;
-      if (r === 'ok') {
+      if (finding && r === 'ok') {
+        closeSheet();
+        notice(j.found === 1 ? 'Found your gift. Tap Undo beside it to give it back.' : 'Found your ' + j.found + ' gifts. Tap Undo beside one to give it back.');
+        var mine = listEl.querySelector('.is-mine');
+        if (mine) mine.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } else if (finding && r === 'none') {
+        okBtn.disabled = false; cancelBtn.disabled = false;
+        say('No gift is saved under that name. Please check the spelling you used.');
+      } else if (r === 'ok') {
         closeSheet();
         notice(claiming ? 'Thank you, ' + name + '. ' + it.name + ' is saved for you.' : it.name + ' is back on the list for someone else.', !claiming);
         noticeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
