@@ -77,7 +77,15 @@
       gifts++;
       var li = el('li', 'gift ' + (it.mine ? 'is-mine' : it.taken ? 'is-taken' : 'is-free'));
       if (fresh[it.id]) { li.className += ' is-new'; }
-      li.appendChild(el('span', 'gift-name', it.name));
+      var main = el('span', 'gift-main');
+      main.appendChild(el('span', 'gift-name', it.name));
+      if (typeof it.link === 'string' && /^https:\/\//.test(it.link) && (!it.taken || it.mine)) {
+        var a = el('a', 'gift-link', 'View item');
+        a.href = it.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.setAttribute('aria-label', 'View ' + it.name + ' (opens in a new tab)');
+        main.appendChild(a);
+      }
+      li.appendChild(main);
       var side = el('span', 'gift-side'), b;
       if (it.mine) {
         side.appendChild(el('span', 'tag', 'Yours'));

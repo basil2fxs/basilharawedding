@@ -26,7 +26,9 @@
 // which is otherwise unchanged.
 // Version 6 (1 Dec 2026): "reg.find" lets a guest get their gift back on any phone by typing the name they chose under.
 // Version 7 (1 Dec 2026): a row whose Gift cell starts with "#" is a section heading on the page, not a gift.
-var VERSION = 7;
+// Version 8 (1 Dec 2026): each gift can carry a web link (column F), and the hosts' private editing page
+// (/shower/hara) can rename, add, remove and reorder gifts and headings through "reg.admin...." calls.
+var VERSION = 8;
 
 var BACKUP_NAME = 'Wedding RSVPs.csv';
 var FALLBACK_BACKUP_NAME = 'Wedding RSVPs (form fallback).csv';
@@ -225,7 +227,7 @@ function installTriggers() {
 // To free a gift by hand, clear its "Chosen by" cell. To mark one as taken by hand, type a name there.
 // Changes show on the page within about 20 seconds. Columns D and E (hidden) are the page's own notes.
 var REG_TAB = 'Bridal shower gifts';
-var REG_HEADER = ['Gift', 'Chosen by', 'When', 'Device', 'Id'];
+var REG_HEADER = ['Gift', 'Chosen by', 'When', 'Device', 'Id', 'Link'];
 var REG_KEY = 'ca0b274819efb40d0340ea2963d6dcc7';       // sent by the page; visible in its source, so not a secret (see SITE_KEY)
 var REG_LIMITS = { device_hour: 30, all_10min: 300, held: 5, find_hour: 12 };
 var REG_SEED = ['Set of double wall glass coffee mugs', 'Throw Blankets', 'Water jug', 'Flower vase',
@@ -233,6 +235,10 @@ var REG_SEED = ['Set of double wall glass coffee mugs', 'Throw Blankets', 'Water
                 'Front door mat', 'Oven mits', 'Matching Aprons', 'Baking utensils',
                 'Food Storage containers', 'Bedside table lamps'];
 var REG_ID = /^g[a-z0-9]{6,12}$/;
+var REG_LINK = /^https:\/\/[^\s<>"']{4,600}$/;        // a gift's link must be an ordinary https address
+// The editing page proves itself with a long random key that only the hosts' private link carries.
+// Only its SHA-256 fingerprint is kept here, so reading this file gives nobody the key.
+var REG_ADMIN_HASH = 'cfd5f5c45d38a9c48907e40c836b98e2557c837baef0a7a3a44a76df8c180ccc';
 
 // A registry call is JSON with "a": "reg.list" | "reg.claim" | "reg.release" | "reg.find". Anything else is a wedding reply.
 function registryCall_(e) {
@@ -249,6 +255,7 @@ function registry_(data) {
   if (!/^[a-z0-9]{8,40}$/.test(device)) return { result: 'error', message: 'bad device' };
   if (data.a === 'reg.list') return { result: 'ok', items: regView_(regState_(), device) };
   if (data.a === 'reg.find') return regFind_(data, device);
+  if (data.a.indexOf('reg.admin.') === 0) return regAdmin_(data);
   if (data.a !== 'reg.claim' && data.a !== 'reg.release') return { result: 'error', message: 'unknown' };
 
   var id = String(data.id || '');
@@ -327,7 +334,10 @@ function regNorm_(v) { return String(v == null ? '' : v).replace(/^'/, '').repla
 // What a page may know: the gifts, which are taken, and which of them this device chose. No names.
 function regView_(rows, device) {
   return rows.map(function (x) {
-    return x.h ? { head: true, name: x.name } : { id: x.id, name: x.name, taken: !!x.t, mine: !!x.t && x.d === device };
+    if (x.h) return { head: true, name: x.name };
+    var v = { id: x.id, name: x.name, taken: !!x.t, mine: !!x.t && x.d === device };
+    if (x.u) v.link = x.u;
+    return v;
   });
 }
 
@@ -380,8 +390,86 @@ function regLoad_(canWrite) {
       sh.getRange(i + 2, 5).setNumberFormat('@').setValue(id);
     }
     seen[id] = true;
+    var link = String(vals[i][5] == null ? '' : vals[i][5]).trim();
     rows.push({ r: i + 2, id: id, name: gift, t: String(vals[i][1] == null ? '' : vals[i][1]).trim() ? 1 : 0,
-                d: String(vals[i][3] || '').trim() });
+                d: String(vals[i][3] || '').trim(), u: REG_LINK.test(link) ? link : '' });
   }
   return rows;
+}
+
+// ---------------------------------------------------------------- the hosts' editing page (/shower/hara)
+// The page sends the whole list, in the order the host wants it, each time something changes. Gifts are
+// matched to the Sheet by their id, so a guest's choice always stays with its gift however the list is
+// reordered or renamed. A gift that is no longer in the list is removed; a new one gets a new id.
+// The page is told which gifts are taken, never by whom.
+function regAdminOk_(t) {
+  t = String(t || '');
+  if (!/^[a-f0-9]{32,64}$/.test(t)) return false;
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, t), hex = '';
+  for (var i = 0; i < d.length; i++) hex += ('0' + ((d[i] + 256) % 256).toString(16)).slice(-2);
+  return hex === REG_ADMIN_HASH;
+}
+
+function regAdmin_(data) {
+  var cache = CacheService.getScriptCache(), slot = 'rgx:' + Math.floor(Date.now() / 600000);
+  if (parseInt(cache.get(slot) || '0', 10) > 30) return { result: 'error', message: 'busy' };   // too many wrong keys lately
+  if (!regAdminOk_(data.t)) { bump_(cache, slot, 660); return { result: 'error', message: 'not allowed' }; }
+  if (data.a !== 'reg.admin.list' && data.a !== 'reg.admin.save') return { result: 'error', message: 'unknown' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { result: 'error', message: 'busy' };
+  try {
+    var rows = regLoad_(true), stale = false;
+    if (data.a === 'reg.admin.save') {
+      if (String(data.rev || '') !== regRev_(rows)) stale = true;            // the list changed since this page read it
+      else {
+        var bad = regAdminWrite_(data.items);
+        if (bad) return { result: 'error', message: bad };
+        rows = regLoad_(true);
+      }
+    }
+    SpreadsheetApp.flush();
+    cache.put('reg:rows', JSON.stringify(rows), 20);
+    return { result: stale ? 'stale' : 'ok', rev: regRev_(rows), items: rows.map(function (x) {
+      return x.h ? { head: true, name: x.name } : { id: x.id, name: x.name, link: x.u || '', taken: !!x.t };
+    }) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// A short fingerprint of the list's names, order and links (not of who chose what).
+function regRev_(rows) {
+  var flat = rows.map(function (x) { return x.h ? ['#', x.name] : [x.id, x.name, x.u || '']; });
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(flat))).slice(0, 16);
+}
+
+// Rewrites the tab from the list the editing page sent. Returns null when done, or what was wrong.
+function regAdminWrite_(list) {
+  if (!Array.isArray(list) || list.length > 200) return 'items';
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REG_TAB);
+  var last = sh.getLastRow(), W = REG_HEADER.length;
+  var old = last > 1 ? sh.getRange(2, 1, last - 1, W).getValues() : [], keep = {};
+  old.forEach(function (r) { var id = String(r[4] || '').trim(); if (REG_ID.test(id)) keep[id] = r; });
+  var out = [], used = {};
+  for (var i = 0; i < list.length; i++) {
+    var x = list[i] || {};
+    var name = String(x.name == null ? '' : x.name).replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '').slice(0, 80);
+    if (!name) continue;
+    if (x.head) { out.push(['# ' + name, '', '', '', '', '']); continue; }
+    var id = String(x.id || ''), was = keep[id];
+    if (!was || used[id]) { was = null; do { id = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 8); } while (keep[id] || used[id]); }
+    used[id] = true;
+    var link = String(x.link == null ? '' : x.link).trim();
+    if (link && !REG_LINK.test(link)) return 'link';
+    out.push([s_(name), was ? s_(was[1]) : '', was ? was[2] : '', was ? String(was[3] || '') : '', id, link]);
+  }
+  sh.getRange(1, 1, 1, W).setValues([REG_HEADER]);
+  if (old.length) sh.getRange(2, 1, old.length, W).clearContent();
+  if (out.length) {
+    sh.getRange(2, 1, out.length, 2).setNumberFormat('@');
+    sh.getRange(2, 4, out.length, 3).setNumberFormat('@');
+    sh.getRange(2, 1, out.length, W).setValues(out);
+  }
+  return null;
 }

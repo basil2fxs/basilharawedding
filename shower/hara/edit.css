@@ -1,0 +1,82 @@
+/* The hosts' editing page for the gift registry. Same paper, olive and lettering as the invite page,
+   but laid out as a working list: big touch targets, one row per gift, an editor that opens in place. */
+:root{
+  color-scheme: light;
+  --paper:#F8F8F7; --card:#FFFFFF; --olive:#5B6329; --olive-soft:#7B8152;
+  --rule:rgba(91,99,41,.42); --faint:rgba(91,99,41,.18); --sage:rgba(176,186,146,.26); --rose:#A65474; --blush:rgba(236,205,218,.5);
+  --serif:"Aleo","Rockwell","Georgia","Times New Roman",serif;
+  --gut:max(16px,env(safe-area-inset-left,0px)); --gut-r:max(16px,env(safe-area-inset-right,0px));
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--paper) url(../paper.jpg) center top / clamp(74px,23.7vw,129px) auto;color:var(--olive);
+  font-family:var(--serif);font-size:1rem;line-height:1.45;font-variant-numeric:lining-nums;-webkit-font-smoothing:antialiased}
+body.is-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
+[hidden]{display:none!important}
+p,h1,ul{margin:0;padding:0}
+ul{list-style:none}
+button,input{font:inherit;color:inherit}
+
+.statusbar{position:sticky;top:0;z-index:15;padding:calc(.45rem + env(safe-area-inset-top,0px)) var(--gut-r) .45rem var(--gut);
+  background:rgba(248,248,247,.94);border-bottom:1px solid var(--faint);text-align:center}
+.status{font-size:.74rem;letter-spacing:.2em;text-transform:uppercase}
+.status.is-bad{color:var(--rose)}
+.wrap{max-width:38rem;margin:0 auto;padding:1.4rem var(--gut-r) calc(7rem + env(safe-area-inset-bottom,0px)) var(--gut)}
+.head{text-align:center;display:flex;flex-direction:column;align-items:center;margin-bottom:1.2rem}
+.lead-in{font-style:italic;font-weight:300;font-size:.95rem;letter-spacing:.16em}
+.title{font-style:italic;font-weight:300;font-size:clamp(1.8rem,8vw,2.4rem);letter-spacing:.11em;text-transform:uppercase;line-height:1.25;margin-top:.3rem}
+.help{font-style:italic;font-weight:300;font-size:.95rem;letter-spacing:.04em;max-width:26rem;margin-top:.8rem;text-wrap:pretty}
+.peek{margin-top:.7rem;min-height:2.75rem;display:inline-flex;align-items:center;font-style:italic;font-size:.92rem;letter-spacing:.08em;color:var(--olive);text-underline-offset:.2em}
+.gate{text-align:center;font-style:italic;padding:2rem 1rem;letter-spacing:.04em}
+
+/* ---- rows */
+.row{background:var(--card);border:1px solid var(--faint);margin-top:.4rem}
+.row.is-head{background:transparent;border-color:transparent;border-bottom-color:var(--rule);margin-top:1.5rem}
+.row.is-head:first-child{margin-top:0}
+.row.is-open{border-color:var(--olive)}
+.row.is-dragging{position:relative;z-index:10;box-shadow:0 10px 30px rgba(60,64,30,.25);border-color:var(--olive);background:var(--card)}
+.bar{display:flex;align-items:stretch;min-height:3.4rem}
+.grip{flex:none;width:2.9rem;appearance:none;-webkit-appearance:none;background:none;border:0;cursor:grab;touch-action:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.22rem}
+.grip i{display:block;width:1.05rem;height:2px;background:var(--olive-soft);border-radius:1px}
+.who{flex:1;min-width:0;appearance:none;-webkit-appearance:none;background:none;border:0;cursor:pointer;text-align:left;padding:.5rem .4rem .5rem 0;
+  display:flex;flex-direction:column;justify-content:center;gap:.1rem}
+.nm{font-size:1.02rem;letter-spacing:.05em;overflow-wrap:anywhere}
+.nm.is-empty{font-style:italic;opacity:.55}
+.is-head .nm{font-size:.84rem;letter-spacing:.24em;text-transform:uppercase}
+.sub{font-style:italic;font-weight:300;font-size:.82rem;letter-spacing:.05em;color:var(--olive-soft);overflow-wrap:anywhere}
+.sub b{font-weight:400;font-style:normal;color:var(--rose);letter-spacing:.08em}
+.addin{flex:none;appearance:none;-webkit-appearance:none;background:none;border:0;border-left:1px solid var(--faint);cursor:pointer;padding:0 .85rem;
+  font-size:.7rem;letter-spacing:.18em;text-transform:uppercase;white-space:nowrap}
+.addin:active,.who:active{background:var(--sage)}
+
+/* ---- the editor that opens inside a row */
+.editor{border-top:1px solid var(--faint);padding:.9rem .9rem 1rem;display:flex;flex-direction:column;gap:.75rem}
+.field{display:flex;flex-direction:column;gap:.3rem}
+.field label{font-size:.7rem;letter-spacing:.22em;text-transform:uppercase}
+.field input{width:100%;min-height:2.9rem;padding:.2rem .65rem;border:1px solid var(--olive-soft);border-radius:0;background:#fff;font-size:1.05rem;letter-spacing:.03em}
+.field input:focus{outline:2px solid var(--olive);outline-offset:0}
+.note{font-style:italic;font-weight:300;font-size:.86rem;letter-spacing:.03em}
+.note.is-bad{color:var(--rose);font-weight:400}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem}
+.btn{appearance:none;-webkit-appearance:none;cursor:pointer;min-height:2.75rem;padding:.1rem .8rem 0 calc(.8rem + .18em);border-radius:0;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--rule);background:transparent;color:var(--olive);text-decoration:none;
+  font-size:.72rem;font-weight:400;letter-spacing:.18em;text-transform:uppercase;line-height:1;white-space:nowrap}
+.btn:active{background:var(--sage)}
+@media (hover:hover){.btn:hover,.who:hover,.addin:hover{background:var(--sage)}}
+.btn.primary{background:var(--olive);border-color:var(--olive);color:#fff}
+@media (hover:hover){.btn.primary:hover{background:#4a5120}}
+.btn.danger{color:var(--rose);border-color:rgba(166,84,116,.5)}
+.btn[disabled]{opacity:.4;cursor:default}
+.confirm{background:var(--blush);padding:.7rem .8rem;display:flex;flex-direction:column;gap:.6rem;font-style:italic;font-size:.95rem}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+
+.adds{display:flex;gap:.6rem;margin-top:1.6rem}
+.adds .btn{flex:1;min-height:3.1rem;background:var(--card)}
+
+.toast{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:calc(1rem + env(safe-area-inset-bottom,0px));width:min(92vw,26rem);
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem .9rem .7rem 1.1rem;background:var(--olive);color:#fff;
+  font-size:.95rem;letter-spacing:.03em;box-shadow:0 8px 26px rgba(60,64,30,.35)}
+.toast button{appearance:none;-webkit-appearance:none;background:none;border:1px solid rgba(255,255,255,.7);color:#fff;cursor:pointer;min-height:2.4rem;padding:0 .9rem;
+  font-size:.72rem;letter-spacing:.18em;text-transform:uppercase}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

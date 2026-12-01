@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; upgrade-insecure-requests">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F8F8F7">
+<title>Edit the gift registry</title>
+<link rel="icon" type="image/png" sizes="32x32" href="../icon-32.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap">
+<link rel="stylesheet" href="edit.css?v=1">
+</head>
+<body>
+<div class="statusbar"><p class="status" id="status" role="status" aria-live="polite">Loading...</p></div>
+<main class="wrap">
+  <header class="head">
+    <p class="lead-in">Your editing page</p>
+    <h1 class="title">Gift Registry</h1>
+    <p class="help">Tap a gift to rename it or add a web link. Hold the handle on the left and drag to move it. Everything saves by itself.</p>
+    <a class="peek" href="../" target="_blank" rel="noopener">See what guests see</a>
+  </header>
+
+  <p class="gate" id="gate" hidden></p>
+
+  <div id="app" hidden>
+    <ul class="rows" id="rows"></ul>
+    <div class="adds">
+      <button class="btn" type="button" id="add-gift">Add a gift</button>
+      <button class="btn" type="button" id="add-head">Add a heading</button>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
+<noscript><p class="gate">This page needs JavaScript.</p></noscript>
+<script src="edit.js?v=1"></script>
+</body>
+</html>
