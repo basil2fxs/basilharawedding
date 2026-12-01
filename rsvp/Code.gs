@@ -25,7 +25,8 @@
 // bottom of this file. Its calls carry "a": "reg...." and are answered before the reply code below is reached,
 // which is otherwise unchanged.
 // Version 6 (1 Dec 2026): "reg.find" lets a guest get their gift back on any phone by typing the name they chose under.
-var VERSION = 6;
+// Version 7 (1 Dec 2026): a row whose Gift cell starts with "#" is a section heading on the page, not a gift.
+var VERSION = 7;
 
 var BACKUP_NAME = 'Wedding RSVPs.csv';
 var FALLBACK_BACKUP_NAME = 'Wedding RSVPs (form fallback).csv';
@@ -220,6 +221,7 @@ function installTriggers() {
 // leave the Sheet.
 //
 // To change the list, edit the tab: type a new gift in column A of a new row, reword a gift, delete a row.
+// A row that starts with "#" (for example "# Baking") is shown as a heading above the gifts that follow it.
 // To free a gift by hand, clear its "Chosen by" cell. To mark one as taken by hand, type a name there.
 // Changes show on the page within about 20 seconds. Columns D and E (hidden) are the page's own notes.
 var REG_TAB = 'Bridal shower gifts';
@@ -324,7 +326,9 @@ function regNorm_(v) { return String(v == null ? '' : v).replace(/^'/, '').repla
 
 // What a page may know: the gifts, which are taken, and which of them this device chose. No names.
 function regView_(rows, device) {
-  return rows.map(function (x) { return { id: x.id, name: x.name, taken: !!x.t, mine: !!x.t && x.d === device }; });
+  return rows.map(function (x) {
+    return x.h ? { head: true, name: x.name } : { id: x.id, name: x.name, taken: !!x.t, mine: !!x.t && x.d === device };
+  });
 }
 
 // The list, from the cache when it is under 20 seconds old (the page asks every few seconds).
@@ -364,6 +368,11 @@ function regLoad_(canWrite) {
   for (var i = 0; i < vals.length; i++) {
     var gift = String(vals[i][0] == null ? '' : vals[i][0]).replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!gift) continue;
+    if (gift.charAt(0) === '#') {                              // a section heading: shown, never chosen
+      gift = gift.replace(/^#+\s*/, '');
+      if (gift) rows.push({ r: i + 2, h: 1, name: gift });
+      continue;
+    }
     var id = String(vals[i][4] || '').trim();
     if (!REG_ID.test(id) || seen[id]) {
       if (!canWrite) return null;

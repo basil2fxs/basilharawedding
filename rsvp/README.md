@@ -21,7 +21,7 @@ How a reply cannot get lost:
   Brain commits the replies to the private Brain repo.
 
 Endpoint URL (deployment "Website reply endpoint", 7 Sep 2026): the `RSVP_ENDPOINT` value near
-the bottom of `index.html`. Opening it in a browser shows `"v": 6` (version 6 of `Code.gs`, deployed 1 Dec 2026).
+the bottom of `index.html`. Opening it in a browser shows `"v": 7` (version 7 of `Code.gs`, deployed 1 Dec 2026).
 
 Version 3 (24 Oct 2026, after a full test of every path): guest text is written into the Sheet as
 plain text, so a mobile typed 0412345678 keeps its 0, a dietary note like "1/2" or a song like
@@ -151,3 +151,4 @@ at the bottom of `Code.gs` before the reply code is reached. The list lives in i
 Sheet. The page is only ever told which gifts are taken, never by whom. Version 5, 1 Dec 2026.
 Version 6 (same day) adds `reg.find`: a guest types the name they chose under and their gift becomes
 theirs on that phone again, so it can be given back without asking the hosts.
+Version 7: a row in the tab that starts with `#` is a section heading on the page.
