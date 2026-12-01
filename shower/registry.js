@@ -229,5 +229,21 @@
     });
   });
 
+  // ---- the Gift Registry button: on show while the list is still below, gone once the guest is there
+  var jump = $('jump'), anchor = $('registry');
+  function placeJump() {
+    var top = anchor.getBoundingClientRect().top;
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    jump.className = 'jump' + (top < h * 0.45 ? ' is-gone' : '');
+  }
+  jump.addEventListener('click', function (e) {
+    e.preventDefault();
+    anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  window.addEventListener('scroll', placeJump, { passive: true });
+  window.addEventListener('resize', placeJump);
+  window.addEventListener('load', placeJump);
+  placeJump();
+
   refresh();
 })();
