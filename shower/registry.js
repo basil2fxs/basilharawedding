@@ -13,7 +13,7 @@
   var liveEl = $('live'), liveText = $('live-text');
   var sheet = $('sheet'), sheetTitle = $('sheet-title'), sheetEyebrow = $('sheet-eyebrow'), sheetMsg = $('sheet-msg');
   var form = $('claim-form'), nameField = $('name-field'), nameInput = $('guest-name'), nameHint = $('name-hint'), okBtn = $('sheet-ok'), cancelBtn = $('sheet-cancel');
-  var HINT_CLAIM = 'Only the hosts see your name.';
+  var HINT_CLAIM = 'Private. Hara does not see who chooses what.';
   var HINT_FIND = 'Type your name as you did when you chose.';
 
   var store = {

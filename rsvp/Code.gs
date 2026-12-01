@@ -28,7 +28,9 @@
 // Version 7 (1 Dec 2026): a row whose Gift cell starts with "#" is a section heading on the page, not a gift.
 // Version 8 (1 Dec 2026): each gift can carry a web link (column F), and the hosts' private editing page
 // (/shower/hara) can rename, add, remove and reorder gifts and headings through "reg.admin...." calls.
-var VERSION = 8;
+// Version 9 (2 Dec 2026): the editing page has Undo and Redo. The history of the list is kept in a hidden
+// tab of the Sheet, so it is there on any phone and after the page is closed.
+var VERSION = 9;
 
 var BACKUP_NAME = 'Wedding RSVPs.csv';
 var FALLBACK_BACKUP_NAME = 'Wedding RSVPs (form fallback).csv';
@@ -414,23 +416,41 @@ function regAdmin_(data) {
   var cache = CacheService.getScriptCache(), slot = 'rgx:' + Math.floor(Date.now() / 600000);
   if (parseInt(cache.get(slot) || '0', 10) > 30) return { result: 'error', message: 'busy' };   // too many wrong keys lately
   if (!regAdminOk_(data.t)) { bump_(cache, slot, 660); return { result: 'error', message: 'not allowed' }; }
-  if (data.a !== 'reg.admin.list' && data.a !== 'reg.admin.save') return { result: 'error', message: 'unknown' };
+  var what = String(data.a).slice('reg.admin.'.length);
+  if (['list', 'save', 'undo', 'redo'].indexOf(what) < 0) return { result: 'error', message: 'unknown' };
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { result: 'error', message: 'busy' };
   try {
-    var rows = regLoad_(true), stale = false;
-    if (data.a === 'reg.admin.save') {
+    var rows = regLoad_(true), now = regSnap_(rows), h = regHist_(), touched = false, stale = false, next = null;
+    // The history's current entry must be the list as it stands. If it is not (first use, or the Sheet was
+    // edited by hand), what is there now becomes the newest entry.
+    if (!h.list.length) { h.list = [now]; h.p = 0; touched = true; }
+    else if (h.list[h.p] !== now) { h.list = h.list.slice(0, h.p + 1); h.list.push(now); h.p = h.list.length - 1; h.step = ''; touched = true; }
+
+    if (what === 'save') {
       if (String(data.rev || '') !== regRev_(rows)) stale = true;            // the list changed since this page read it
-      else {
-        var bad = regAdminWrite_(data.items);
-        if (bad) return { result: 'error', message: bad };
-        rows = regLoad_(true);
+      else next = { items: data.items, step: String(data.step || '').slice(0, 60) };
+    } else if (what === 'undo' && h.p > 0) next = { items: regFromSnap_(h.list[h.p - 1]), move: -1 };
+    else if (what === 'redo' && h.p < h.list.length - 1) next = { items: regFromSnap_(h.list[h.p + 1]), move: 1 };
+
+    if (next) {
+      var bad = regAdminWrite_(next.items, h.grave);
+      if (bad) return { result: 'error', message: bad };
+      rows = regLoad_(true); now = regSnap_(rows);
+      if (next.move) { h.p += next.move; h.list[h.p] = now; h.step = ''; }
+      else if (now !== h.list[h.p]) {
+        if (next.step && next.step === h.step) h.list[h.p] = now;            // the same edit carrying on (typing): one step to undo
+        else { h.list = h.list.slice(0, h.p + 1); h.list.push(now); h.p++; }
+        h.step = next.step;
+        while (h.list.length > REG_HIST_MAX) { h.list.shift(); h.p--; }
       }
+      touched = true;
     }
+    if (touched) regHistWrite_(h);
     SpreadsheetApp.flush();
     cache.put('reg:rows', JSON.stringify(rows), 20);
-    return { result: stale ? 'stale' : 'ok', rev: regRev_(rows), items: rows.map(function (x) {
+    return { result: stale ? 'stale' : 'ok', rev: regRev_(rows), undo: h.p > 0, redo: h.p < h.list.length - 1, items: rows.map(function (x) {
       return x.h ? { head: true, name: x.name } : { id: x.id, name: x.name, link: x.u || '', taken: !!x.t };
     }) };
   } finally {
@@ -438,14 +458,49 @@ function regAdmin_(data) {
   }
 }
 
-// A short fingerprint of the list's names, order and links (not of who chose what).
-function regRev_(rows) {
-  var flat = rows.map(function (x) { return x.h ? ['#', x.name] : [x.id, x.name, x.u || '']; });
-  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(flat))).slice(0, 16);
+// ---- the list's history, for Undo and Redo on the editing page
+// A hidden tab holds up to 60 earlier versions of the list (names, order and links; never who chose what),
+// a pointer to the one in use, and the choices of any gift that was deleted while a guest had chosen it,
+// so that undoing the deletion brings the guest's choice back with it.
+var REG_HIST_TAB = 'Bridal shower history';
+var REG_HIST_MAX = 60;
+
+function regSnap_(rows) {
+  return JSON.stringify(rows.map(function (x) { return x.h ? ['#', x.name] : [x.id, x.name, x.u || '']; }));
+}
+function regFromSnap_(snap) {
+  var a = []; try { a = JSON.parse(snap) || []; } catch (err) {}
+  return a.map(function (r) { return r[0] === '#' ? { head: true, name: r[1] } : { id: r[0], name: r[1], link: r[2] || '' }; });
+}
+function regHist_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName(REG_HIST_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(REG_HIST_TAB, ss.getNumSheets());
+    sh.getRange(1, 1, 1, 4).setNumberFormat('@').setValues([['0', '', '', '{}']]);
+    sh.hideSheet();
+  }
+  var last = sh.getLastRow(), head = sh.getRange(1, 1, 1, 4).getValues()[0];
+  var list = last > 1 ? sh.getRange(2, 2, last - 1, 1).getValues().map(function (r) { return String(r[0]); }).filter(function (v) { return v; }) : [];
+  var grave = {}; try { grave = JSON.parse(String(head[3] || '{}')) || {}; } catch (err) {}
+  var p = parseInt(head[0], 10) || 0;
+  return { sh: sh, list: list, grave: grave, step: String(head[1] || ''), p: Math.max(0, Math.min(p, Math.max(0, list.length - 1))) };
+}
+function regHistWrite_(h) {
+  var sh = h.sh, last = sh.getLastRow();
+  if (last > 1) sh.getRange(2, 1, last - 1, 2).clearContent();
+  sh.getRange(1, 1, 1, 4).setNumberFormat('@').setValues([[String(h.p), h.step, '', JSON.stringify(h.grave)]]);
+  if (h.list.length) sh.getRange(2, 1, h.list.length, 2).setNumberFormat('@').setValues(h.list.map(function (j) { return ['', j]; }));
 }
 
-// Rewrites the tab from the list the editing page sent. Returns null when done, or what was wrong.
-function regAdminWrite_(list) {
+// A short fingerprint of the list's names, order and links (not of who chose what).
+function regRev_(rows) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, regSnap_(rows))).slice(0, 16);
+}
+
+// Rewrites the tab from the list the editing page sent (or from an earlier version, for Undo and Redo).
+// Returns null when done, or what was wrong. "grave" remembers the choice on any chosen gift this removes.
+function regAdminWrite_(list, grave) {
+  grave = grave || {};
   if (!Array.isArray(list) || list.length > 200) return 'items';
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REG_TAB);
   var last = sh.getLastRow(), W = REG_HEADER.length;
@@ -458,12 +513,24 @@ function regAdminWrite_(list) {
     if (!name) continue;
     if (x.head) { out.push(['# ' + name, '', '', '', '', '']); continue; }
     var id = String(x.id || ''), was = keep[id];
-    if (!was || used[id]) { was = null; do { id = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 8); } while (keep[id] || used[id]); }
+    if (!was || used[id]) {
+      was = null;
+      if (!REG_ID.test(id) || used[id]) { do { id = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 8); } while (keep[id] || used[id]); }
+      else if (grave[id]) {                                  // a deleted gift coming back: so does its guest's choice
+        was = ['', grave[id][0], grave[id][1] ? new Date(grave[id][1]) : '', grave[id][2], id, ''];
+        delete grave[id];
+      }
+    }
     used[id] = true;
     var link = String(x.link == null ? '' : x.link).trim();
     if (link && !REG_LINK.test(link)) return 'link';
     out.push([s_(name), was ? s_(was[1]) : '', was ? was[2] : '', was ? String(was[3] || '') : '', id, link]);
   }
+  for (var k in keep) {
+    if (used[k] || !String(keep[k][1] == null ? '' : keep[k][1]).trim()) continue;
+    grave[k] = [String(keep[k][1]), keep[k][2] instanceof Date ? keep[k][2].toISOString() : '', String(keep[k][3] || '')];
+  }
+  var gk = Object.keys(grave); while (gk.length > 100) delete grave[gk.shift()];
   sh.getRange(1, 1, 1, W).setValues([REG_HEADER]);
   if (old.length) sh.getRange(2, 1, old.length, W).clearContent();
   if (out.length) {

@@ -13,15 +13,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap">
-<link rel="stylesheet" href="edit.css?v=1">
+<link rel="stylesheet" href="edit.css?v=2">
 </head>
 <body>
-<div class="statusbar"><p class="status" id="status" role="status" aria-live="polite">Loading...</p></div>
+<div class="statusbar">
+  <button class="histbtn" type="button" id="undo" disabled><i aria-hidden="true"></i>Undo</button>
+  <p class="status" id="status" role="status" aria-live="polite">Loading...</p>
+  <button class="histbtn redo" type="button" id="redo" disabled>Redo<i aria-hidden="true"></i></button>
+</div>
 <main class="wrap">
   <header class="head">
     <p class="lead-in">Your editing page</p>
     <h1 class="title">Gift Registry</h1>
-    <p class="help">Tap a gift to rename it or add a web link. Hold the handle on the left and drag to move it. Everything saves by itself.</p>
+    <p class="help">Tap a gift to rename it or add a web link. Use the arrows on the right, or drag the handle on the left, to move it. Everything saves by itself, and Undo at the top takes back a mistake.</p>
     <a class="peek" href="../" target="_blank" rel="noopener">See what guests see</a>
   </header>
 
@@ -30,13 +34,13 @@
   <div id="app" hidden>
     <ul class="rows" id="rows"></ul>
     <div class="adds">
-      <button class="btn" type="button" id="add-gift">Add a gift</button>
-      <button class="btn" type="button" id="add-head">Add a heading</button>
+      <button class="btn" type="button" id="add-gift">+ Add gift</button>
+      <button class="btn" type="button" id="add-head">+ Add heading</button>
     </div>
   </div>
 </main>
 <div class="toast" id="toast" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
 <noscript><p class="gate">This page needs JavaScript.</p></noscript>
-<script src="edit.js?v=2"></script>
+<script src="edit.js?v=3"></script>
 </body>
 </html>

@@ -12,6 +12,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var listEl = $('rows'), statusEl = $('status'), gateEl = $('gate'), appEl = $('app');
   var toastEl = $('toast'), toastText = $('toast-text'), toastUndo = $('toast-undo');
+  var undoBtn = $('undo'), redoBtn = $('redo');
   var token = String(location.hash || '').replace(/^#/, '').trim();
 
   var store = {
@@ -26,14 +27,18 @@
   }
 
   var items = [], rev = '', uid = 0, openKey = null, saving = false, dirty = false, saveTimer = null, undoFn = null, toastTimer = null;
+  var dragging = false, checking = false, ready = false;
+  var canUndo = false, canRedo = false, histBusy = false, waiters = [];
+  var stepKind = '', stepSeq = 0, pageId = Math.random().toString(36).slice(2, 8);   // which edit a save belongs to (see changed)
 
-  function call(action, extra) {
+  function call(action, extra, keep) {
     var body = { a: action, k: KEY, d: device, t: token };
     for (var p in extra) if (Object.prototype.hasOwnProperty.call(extra, p)) body[p] = extra[p];
     var ctrl = window.AbortController ? new AbortController() : null;
     var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, 30000);
     var opts = { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, cache: 'no-store', redirect: 'follow' };
     if (ctrl) opts.signal = ctrl.signal;
+    if (keep) opts.keepalive = true;            // lets a save finish even if the page is being closed
     return fetch(ENDPOINT, opts).then(function (res) {
       clearTimeout(t);
       if (!res.ok) throw new Error('http ' + res.status);
@@ -47,12 +52,19 @@
     if (text != null) n.textContent = text;
     return n;
   }
-  function status(text, bad) { statusEl.textContent = text; statusEl.className = 'status' + (bad ? ' is-bad' : ''); }
+  function status(text, kind) { statusEl.textContent = text; statusEl.className = 'status' + (kind === true || kind === 'bad' ? ' is-bad' : kind === 'busy' ? ' is-busy' : ''); }
   function gate(text) { appEl.hidden = true; gateEl.textContent = text; gateEl.hidden = false; status('Not open', true); }
   function byKey(k) { for (var i = 0; i < items.length; i++) if (items[i].key === k) return items[i]; return null; }
   function rowOf(k) { return listEl.querySelector('[data-key="' + k + '"]'); }
 
+  function hist(j) {                                   // Undo and Redo are on only when the Sheet's history has somewhere to go
+    if (j) { canUndo = !!j.undo; canRedo = !!j.redo; }
+    var idle = ready && !histBusy;
+    undoBtn.disabled = !(idle && (canUndo || dirty || saving));
+    redoBtn.disabled = !(idle && canRedo && !dirty && !saving);
+  }
   function adopt(j) {
+    hist(j);
     rev = String(j.rev || '');
     items = (j.items || []).map(function (x) {
       return { key: ++uid, head: !!x.head, id: x.id || '', name: String(x.name || ''), link: x.link || '', taken: !!x.taken };
@@ -60,34 +72,61 @@
   }
 
   // ---- saving: the whole list, a moment after the last change
-  function changed() {
-    dirty = true; status('Saving...');
-    clearTimeout(saveTimer); saveTimer = setTimeout(save, 700);
+  // Typing in one box is one step to undo, however many times it saves on the way. Anything else
+  // (a move, a delete, a new row, a different box) starts a new step.
+  function changed(kind) {
+    if (!kind || kind !== stepKind) { stepSeq++; stepKind = kind || ''; }
+    dirty = true; status('Saving...', 'busy'); hist();
+    clearTimeout(saveTimer); saveTimer = setTimeout(save, 600);
   }
+  function settled() { var w = waiters; waiters = []; w.forEach(function (f) { f(); }); }
+  function afterSaved(fn) { if (!dirty && !saving) fn(); else { waiters.push(fn); flush(); } }
+  function flush() { if (dirty && !saving) save(); }   // save now instead of waiting for typing to pause
   function save() {
     clearTimeout(saveTimer);
     if (saving || !dirty) return;
-    saving = true; dirty = false;
+    if (navigator.onLine === false) { status('No connection. This will save when you are back online.', 'bad'); return; }
+    saving = true; dirty = false; status('Saving...', 'busy');
     var sent = items.filter(function (x) { return x.name.replace(/\s+/g, ' ').trim(); });
     var payload = sent.map(function (x) { return x.head ? { head: true, name: x.name } : { id: x.id, name: x.name, link: x.link }; });
-    call('reg.admin.save', { rev: rev, items: payload }).then(function (j) {
+    call('reg.admin.save', { rev: rev, items: payload, step: pageId + '-' + stepSeq }, true).then(function (j) {
       saving = false;
       if (j && j.result === 'ok' && Array.isArray(j.items) && j.items.length === sent.length) {
         rev = String(j.rev || '');
         sent.forEach(function (x, i) { if (!x.head) { x.id = j.items[i].id || x.id; x.taken = !!j.items[i].taken; } });
-        if (dirty) save(); else { status('All changes saved'); sent.forEach(function (x) { paintBar(x); }); }
+        sent.forEach(function (x) { paintBar(x); });
+        hist(j);
+        if (dirty) save(); else { status('All changes saved'); settled(); }
       } else if (j && (j.result === 'stale' || j.result === 'ok')) {
-        adopt(j); openKey = null; render(); status('All changes saved');
+        adopt(j); openKey = null; render(); status('All changes saved'); waiters = [];
         if (j.result === 'stale') toast('The list was changed somewhere else, so it has been reloaded. Please make your last change again.');
       } else if (j && j.message === 'not allowed') {
         gate('This is not the private editing link.');
       } else { throw new Error((j && j.message) || 'save'); }
     }).catch(function () {
-      saving = false; dirty = true; status('Not saved yet. Trying again...', true);
-      saveTimer = setTimeout(save, 4000);
+      saving = false; dirty = true; status('Not saved yet. Trying again...', 'bad'); hist();
+      clearTimeout(saveTimer); saveTimer = setTimeout(save, 3000);
     });
   }
   window.addEventListener('beforeunload', function (e) { if (dirty || saving) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('online', function () { if (dirty) save(); else check(); });
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); else check(); });
+
+  // ---- staying in step: every so often, and whenever the page comes back into view, look at the Sheet again
+  // so gifts that guests have chosen show up, and so does anything changed on another phone.
+  function check() {
+    if (!ready || checking || saving || dirty || dragging || histBusy || openKey !== null || document.hidden) return;
+    checking = true;
+    call('reg.admin.list').then(function (j) {
+      checking = false;
+      if (!j || j.result !== 'ok' || saving || dirty || dragging || histBusy || openKey !== null) return;
+      if (String(j.rev || '') !== rev) { var y = window.pageYOffset; adopt(j); render(); window.scrollTo(0, y); }
+      else (j.items || []).forEach(function (x, i) { if (items[i] && !items[i].head && items[i].taken !== !!x.taken) { items[i].taken = !!x.taken; paintBar(items[i]); } });
+      hist(j); status('All changes saved');
+    }, function () { checking = false; });
+  }
+  setInterval(check, 20000);
 
   // ---- drawing
   function hostOf(link) { try { return new URL(link).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
@@ -101,7 +140,7 @@
     if (!it.head) {
       if (it.taken) { sub.appendChild(el('b', null, 'Chosen by a guest')); if (it.link) sub.appendChild(document.createTextNode('  ')); }
       if (it.link) sub.appendChild(document.createTextNode('Link: ' + hostOf(it.link)));
-      else if (!it.taken) sub.appendChild(document.createTextNode('No link'));
+      else if (!it.taken) sub.appendChild(document.createTextNode('Tap to rename or add a link'));
     }
     sub.hidden = it.head;
   }
@@ -117,19 +156,33 @@
     who.addEventListener('click', function () { if (openKey === it.key) closeOpen(); else open(it.key); });
     bar.appendChild(grip); bar.appendChild(who);
     if (it.head) {
-      var add = el('button', 'addin', 'Add gift'); add.type = 'button';
+      var add = el('button', 'addin', '+ Add gift'); add.type = 'button';
       add.setAttribute('aria-label', 'Add a gift under this heading');
       add.addEventListener('click', function () { addGiftUnder(it.key); });
       bar.appendChild(add);
     }
+    var up = el('button', 'arrow up'), down = el('button', 'arrow down');
+    up.type = down.type = 'button';
+    up.setAttribute('aria-label', 'Move up'); down.setAttribute('aria-label', 'Move down');
+    up.appendChild(el('i')); down.appendChild(el('i'));
+    up.addEventListener('click', function () { move(it.key, -1); });
+    down.addEventListener('click', function () { move(it.key, 1); });
+    bar.appendChild(up); bar.appendChild(down);
     li.appendChild(bar);
     return li;
+  }
+  function paintArrows() {                     // the first row cannot go up, the last cannot go down
+    var n = listEl.children.length;
+    [].forEach.call(listEl.children, function (li, i) {
+      li.querySelector('.arrow.up').disabled = i === 0;
+      li.querySelector('.arrow.down').disabled = i === n - 1;
+    });
   }
   function render() {
     var frag = document.createDocumentFragment();
     items.forEach(function (it) { frag.appendChild(makeRow(it)); });
     listEl.textContent = ''; listEl.appendChild(frag);
-    items.forEach(paintBar);
+    items.forEach(paintBar); paintArrows();
     if (openKey !== null && byKey(openKey)) { var k = openKey; openKey = null; open(k, true); }
   }
 
@@ -144,7 +197,7 @@
   }
   function closeOpen() {
     if (openKey === null) return;
-    var it = byKey(openKey), li = rowOf(openKey); openKey = null;
+    var it = byKey(openKey), li = rowOf(openKey); openKey = null; stepKind = '';
     if (li) { var ed = li.querySelector('.editor'); if (ed) li.removeChild(ed); li.classList.remove('is-open'); }
     if (it && !it.name.replace(/\s+/g, ' ').trim()) { remove(it.key, true); return; }      // an unnamed new row just goes
     if (it) paintBar(it);
@@ -158,7 +211,7 @@
     var f1 = el('div', 'field'), l1 = el('label', null, it.head ? 'Heading' : 'Gift name'), i1 = el('input');
     i1.type = 'text'; i1.maxLength = 80; i1.value = it.name; i1.id = 'nm-' + key; l1.htmlFor = i1.id;
     i1.setAttribute('autocapitalize', 'sentences'); i1.setAttribute('enterkeyhint', 'done'); i1.autocomplete = 'off';
-    i1.addEventListener('input', function () { it.name = i1.value; paintBar(it); changed(); });
+    i1.addEventListener('input', function () { it.name = i1.value; paintBar(it); changed('name' + key); });
     i1.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); closeOpen(); } });
     f1.appendChild(l1); f1.appendChild(i1); ed.appendChild(f1);
 
@@ -169,7 +222,6 @@
       i2.setAttribute('autocapitalize', 'off'); i2.setAttribute('autocorrect', 'off');
       var openA = el('a', 'btn', 'Open link'); openA.target = '_blank'; openA.rel = 'noopener noreferrer';
       var clearB = el('button', 'btn', 'Clear link'); clearB.type = 'button';
-      var pasteB = el('button', 'btn', 'Paste'); pasteB.type = 'button';
       var showLink = function () {
         var raw = i2.value.trim(), v = tidyLink(raw), good = LINK_OK.test(v);
         if (!raw) { note.textContent = 'With a link, guests see "See the one we have in mind" under this gift.'; note.className = 'note'; }
@@ -178,41 +230,32 @@
         var next = good ? v : '';
         openA.hidden = !good; if (good) openA.href = v;
         clearB.hidden = !raw;
-        if (next !== it.link) { it.link = next; paintBar(it); changed(); }
+        if (next !== it.link) { it.link = next; paintBar(it); changed('link' + key); }
       };
       i2.addEventListener('input', showLink);
       i2.addEventListener('blur', function () { var v = tidyLink(i2.value); if (LINK_OK.test(v)) i2.value = v; });
       clearB.addEventListener('click', function () { i2.value = ''; showLink(); i2.focus(); });
-      pasteB.addEventListener('click', function () {
-        if (!(navigator.clipboard && navigator.clipboard.readText)) { i2.focus(); return; }
-        navigator.clipboard.readText().then(function (t) { if (t) { i2.value = t.trim(); showLink(); } }, function () { i2.focus(); });
-      });
       var la = el('div', 'acts');
-      if (navigator.clipboard && navigator.clipboard.readText) la.appendChild(pasteB);
       la.appendChild(openA); la.appendChild(clearB);
       f2.appendChild(l2); f2.appendChild(i2); f2.appendChild(note); f2.appendChild(la); ed.appendChild(f2);
       showLink();
     }
 
-    var acts = el('div', 'acts');
-    var up = el('button', 'btn', 'Move up'), down = el('button', 'btn', 'Move down'), del = el('button', 'btn danger', 'Remove'), done = el('button', 'btn primary', 'Done');
-    [up, down, del, done].forEach(function (b) { b.type = 'button'; });
-    var idx = items.indexOf(it); up.disabled = idx <= 0; down.disabled = idx >= items.length - 1;
-    up.addEventListener('click', function () { move(key, -1); });
-    down.addEventListener('click', function () { move(key, 1); });
-    done.addEventListener('click', closeOpen);
+    var foot = el('div', 'foot'), del = el('button', 'btn delete', 'Delete'), done = el('button', 'btn save', 'Save');
+    del.type = done.type = 'button';
+    done.addEventListener('click', function () { closeOpen(); flush(); });
     del.addEventListener('click', function () {
       if (!it.taken) { remove(key); return; }
-      var c = el('div', 'confirm'); c.appendChild(el('span', null, 'A guest has already chosen this gift. Remove it anyway?'));
-      var ca = el('div', 'acts'), yes = el('button', 'btn danger', 'Yes, remove'), no = el('button', 'btn', 'Keep it');
+      var c = el('div', 'confirm'); c.appendChild(el('span', null, 'A guest has already chosen this gift. Delete it anyway?'));
+      var ca = el('div', 'foot'), yes = el('button', 'btn delete', 'Yes, delete'), no = el('button', 'btn', 'Keep it');
       yes.type = no.type = 'button';
       yes.addEventListener('click', function () { remove(key); });
-      no.addEventListener('click', function () { ed.removeChild(c); acts.hidden = false; });
+      no.addEventListener('click', function () { ed.removeChild(c); foot.hidden = false; });
       ca.appendChild(yes); ca.appendChild(no); c.appendChild(ca);
-      acts.hidden = true; ed.appendChild(c);
+      foot.hidden = true; ed.appendChild(c);
     });
-    acts.appendChild(up); acts.appendChild(down); acts.appendChild(del); acts.appendChild(done);
-    ed.appendChild(acts);
+    foot.appendChild(del); foot.appendChild(done);
+    ed.appendChild(foot);
     li.appendChild(ed);
     if (!quiet) {
       if (!it.name) i1.focus();
@@ -225,16 +268,18 @@
     var i = items.indexOf(byKey(key)), j = i + by;
     if (i < 0 || j < 0 || j >= items.length) return;
     var it = items.splice(i, 1)[0]; items.splice(j, 0, it);
-    render(); changed();
-    var li = rowOf(key); if (li) li.scrollIntoView({ block: 'nearest' });
+    var li = rowOf(key), other = li && (by < 0 ? li.previousElementSibling : li.nextElementSibling);
+    if (li && other) { if (by < 0) listEl.insertBefore(li, other); else listEl.insertBefore(other, li); }
+    paintArrows(); changed();
+    if (li) li.scrollIntoView({ block: 'nearest' });
   }
   function remove(key, silent) {
     var it = byKey(key), i = items.indexOf(it); if (i < 0) return;
     if (openKey === key) openKey = null;
     items.splice(i, 1); render();
     if (silent) return;
-    changed();
-    toast('Removed ' + (it.name.trim() || 'it') + '.', function () { items.splice(Math.min(i, items.length), 0, it); render(); changed(); });
+    changed(); flush();
+    toast('Deleted ' + (it.name.trim() || 'it') + '.', function () { items.splice(Math.min(i, items.length), 0, it); render(); changed(); flush(); });
   }
   function addAt(index, head) {
     closeOpen();
@@ -256,6 +301,26 @@
   }
   toastUndo.addEventListener('click', function () { var f = undoFn; undoFn = null; toastEl.hidden = true; if (f) f(); });
 
+  // ---- Undo and Redo: the history is kept with the list in the Sheet, so it is the same on any phone
+  function travel(dir) {
+    if (histBusy || !ready) return;
+    closeOpen();
+    histBusy = true; hist(); toastEl.hidden = true; undoFn = null;
+    afterSaved(function () {
+      status(dir === 'undo' ? 'Undoing...' : 'Redoing...', 'busy');
+      call('reg.admin.' + dir).then(function (j) {
+        histBusy = false;
+        if (j && j.result === 'ok') {
+          var y = window.pageYOffset; adopt(j); openKey = null; render(); window.scrollTo(0, y);
+          status('All changes saved');
+        } else if (j && j.message === 'not allowed') gate('This is not the private editing link.');
+        else { status('That did not work. Please try again.', 'bad'); hist(); }
+      }, function () { histBusy = false; status('That did not work. Check your connection.', 'bad'); hist(); });
+    });
+  }
+  undoBtn.addEventListener('click', function () { travel('undo'); });
+  redoBtn.addEventListener('click', function () { travel('redo'); });
+
   // ---- dragging a row by its handle
   function startDrag(e, li, grip) {
     if (e.button != null && e.button !== 0) return;
@@ -263,6 +328,7 @@
     closeOpen();
     if (!document.body.contains(li)) return;
     var startY = e.clientY, lastY = e.clientY, raf = 0, live = true, id = e.pointerId;
+    dragging = true;
     try { grip.setPointerCapture(id); } catch (x) {}
     li.classList.add('is-dragging'); document.body.classList.add('is-dragging');
     function apply() { li.style.transform = 'translateY(' + (lastY - startY) + 'px)'; }
@@ -296,14 +362,15 @@
     function onMove(ev) { if (ev.pointerId !== id) return; lastY = ev.clientY; apply(); place(); }
     function onUp(ev) {
       if (ev.pointerId !== id) return;
-      live = false; cancelAnimationFrame(raf);
+      live = false; dragging = false; cancelAnimationFrame(raf);
       grip.removeEventListener('pointermove', onMove); grip.removeEventListener('pointerup', onUp); grip.removeEventListener('pointercancel', onUp);
       try { grip.releasePointerCapture(id); } catch (x) {}
       li.style.transform = ''; li.classList.remove('is-dragging'); document.body.classList.remove('is-dragging');
       var order = [].map.call(listEl.children, function (n) { return Number(n.getAttribute('data-key')); });
       var was = items.map(function (x) { return x.key; }).join(',');
       items = order.map(byKey).filter(Boolean);
-      if (items.map(function (x) { return x.key; }).join(',') !== was) changed();
+      paintArrows();
+      if (items.map(function (x) { return x.key; }).join(',') !== was) { changed(); flush(); }
     }
     grip.addEventListener('pointermove', onMove); grip.addEventListener('pointerup', onUp); grip.addEventListener('pointercancel', onUp);
     raf = requestAnimationFrame(tick);
@@ -312,7 +379,7 @@
   // ---- start
   if (!/^[a-f0-9]{32,64}$/.test(token)) { gate('Please open this page from your private editing link.'); return; }
   call('reg.admin.list').then(function (j) {
-    if (j && j.result === 'ok') { adopt(j); gateEl.hidden = true; appEl.hidden = false; render(); status('All changes saved'); }
+    if (j && j.result === 'ok') { adopt(j); gateEl.hidden = true; appEl.hidden = false; render(); ready = true; hist(); status('All changes saved'); }
     else if (j && j.message === 'not allowed') gate('This is not the private editing link.');
     else gate('The list is busy right now. Please try again in a few minutes.');
   }).catch(function () { gate('The list did not load. Please check your connection and reload.'); });
