@@ -80,9 +80,9 @@
       var main = el('span', 'gift-main');
       main.appendChild(el('span', 'gift-name', it.name));
       if (typeof it.link === 'string' && /^https:\/\//.test(it.link) && (!it.taken || it.mine)) {
-        var a = el('a', 'gift-link', 'View item');
+        var a = el('a', 'gift-link', 'See the one we have in mind');
         a.href = it.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
-        a.setAttribute('aria-label', 'View ' + it.name + ' (opens in a new tab)');
+        a.setAttribute('aria-label', 'See the ' + it.name + ' we have in mind (opens in a new tab)');
         main.appendChild(a);
       }
       li.appendChild(main);

@@ -172,8 +172,8 @@
       var pasteB = el('button', 'btn', 'Paste'); pasteB.type = 'button';
       var showLink = function () {
         var raw = i2.value.trim(), v = tidyLink(raw), good = LINK_OK.test(v);
-        if (!raw) { note.textContent = 'Guests see a "View item" link beside this gift once a link is added.'; note.className = 'note'; }
-        else if (good) { note.textContent = 'Guests will see "View item", opening ' + hostOf(v) + '.'; note.className = 'note'; }
+        if (!raw) { note.textContent = 'With a link, guests see "See the one we have in mind" under this gift.'; note.className = 'note'; }
+        else if (good) { note.textContent = 'Guests will see "See the one we have in mind", opening ' + hostOf(v) + '.'; note.className = 'note'; }
         else { note.textContent = 'That is not a web link yet. It should start with https://'; note.className = 'note is-bad'; }
         var next = good ? v : '';
         openA.hidden = !good; if (good) openA.href = v;
