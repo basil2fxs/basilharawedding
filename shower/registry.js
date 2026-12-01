@@ -115,6 +115,11 @@
     else if (!free) status('Every gift has been chosen');
     else status('');
   }
+  function setTba(on) {                                // the hosts have not opened the list yet: one line, no list
+    document.body.classList.toggle('is-tba', on);
+    $('tba').hidden = !on;
+    if (on) closeInfo();
+  }
   function status(text) {                              // the small line above the list; hidden when there is nothing to say
     countEl.textContent = text;
     countEl.hidden = !text;
@@ -137,6 +142,7 @@
     call('reg.list').then(function (j) {
       if (!j || j.result !== 'ok') throw new Error('not ok');
       fails = 0; live(true);
+      setTba(j.tba === true);
       if (!sending) {
         if (items) j.items.forEach(function (n) {
           for (var i = 0; i < items.length; i++) if (n.id && items[i].id === n.id && items[i].taken !== n.taken) fresh[n.id] = 1;
@@ -268,7 +274,9 @@
       sending = false; okBtn.textContent = label;
       if (j && Array.isArray(j.items)) { if (it) fresh[it.id] = 1; take(j.items); }
       var r = j && j.result;
-      if (finding && r === 'ok') {
+      if (j && j.tba === true) {
+        setTba(true); onlyClose('The registry is not open yet.');
+      } else if (finding && r === 'ok') {
         closeSheet();
         notice(j.found === 1 ? 'Found. Tap Undo beside it.' : 'Found. Tap Undo beside any of them.');
         var mine = listEl.querySelector('.is-mine');

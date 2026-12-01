@@ -34,6 +34,15 @@ button,input,textarea{font:inherit;color:inherit}
 .status.is-bad{color:var(--red)}
 .status.is-bad::before{background:var(--red)}
 .wrap{max-width:38rem;margin:0 auto;padding:1.4rem var(--gut-r) calc(7rem + env(safe-area-inset-bottom,0px)) var(--gut)}
+/* the switch at the top: is the list shown to guests, or "to be announced" */
+.vis{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin-bottom:1.3rem;padding:.75rem .9rem;
+  background:var(--card);border:1px solid var(--green);border-left-width:.4rem}
+.vis p{flex:1 1 11rem;min-width:0;font-size:.98rem;letter-spacing:.03em;line-height:1.35}
+.vis p b{display:block;font-weight:600;font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--green);margin-bottom:.15rem}
+.vis .btn{flex:none;min-height:3rem;font-weight:600}
+.vis.is-tba{border-color:#B7791F;background:#FBF3E2}
+.vis.is-tba p b{color:#8A5A12}
+.vis.is-tba .btn{background:var(--green);border-color:var(--green);color:#fff}
 .head{text-align:center;display:flex;flex-direction:column;align-items:center;margin-bottom:1.2rem}
 .lead-in{font-style:italic;font-weight:300;font-size:.95rem;letter-spacing:.16em}
 .title{font-style:italic;font-weight:300;font-size:clamp(1.8rem,8vw,2.4rem);letter-spacing:.11em;text-transform:uppercase;line-height:1.25;margin-top:.3rem}

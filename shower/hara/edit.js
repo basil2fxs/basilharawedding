@@ -13,6 +13,7 @@
   var listEl = $('rows'), statusEl = $('status'), gateEl = $('gate'), appEl = $('app');
   var toastEl = $('toast'), toastText = $('toast-text'), toastUndo = $('toast-undo');
   var undoBtn = $('undo'), redoBtn = $('redo');
+  var visEl = $('vis'), visText = $('vis-text'), visBtn = $('vis-btn'), tba = false, visBusy = false;
   var token = String(location.hash || '').replace(/^#/, '').trim();
 
   var store = {
@@ -53,12 +54,12 @@
     return n;
   }
   function status(text, kind) { statusEl.textContent = text; statusEl.className = 'status' + (kind === true || kind === 'bad' ? ' is-bad' : kind === 'busy' ? ' is-busy' : ''); }
-  function gate(text) { appEl.hidden = true; gateEl.textContent = text; gateEl.hidden = false; status('Not open', true); }
+  function gate(text) { visEl.hidden = true; appEl.hidden = true; gateEl.textContent = text; gateEl.hidden = false; status('Not open', true); }
   function byKey(k) { for (var i = 0; i < items.length; i++) if (items[i].key === k) return items[i]; return null; }
   function rowOf(k) { return listEl.querySelector('[data-key="' + k + '"]'); }
 
   function hist(j) {                                   // Undo and Redo are on only when the Sheet's history has somewhere to go
-    if (j) { canUndo = !!j.undo; canRedo = !!j.redo; }
+    if (j) { canUndo = !!j.undo; canRedo = !!j.redo; if (typeof j.tba === 'boolean' && !visBusy) paintVis(j.tba); }
     var idle = ready && !histBusy;
     undoBtn.disabled = !(idle && (canUndo || dirty || saving));
     redoBtn.disabled = !(idle && canRedo && !dirty && !saving);
@@ -71,6 +72,29 @@
       return { key: ++uid, head: !!x.head, id: x.id || '', name: String(x.name || ''), links: links, desc: String(x.desc || ''), taken: !!x.taken };
     });
   }
+
+  // ---- the switch at the top: guests see the list, or just "To be announced"
+  function paintVis(on) {
+    tba = on;
+    visEl.className = 'vis' + (on ? ' is-tba' : '');
+    visText.textContent = '';
+    visText.appendChild(el('b', null, on ? 'Hidden from guests' : 'Guests can see the list'));
+    visText.appendChild(document.createTextNode(on ? 'Guests see "To be announced" in place of the gifts.' : 'Guests can choose gifts now.'));
+    visBtn.textContent = on ? 'Show the list to guests' : 'Hide (to be announced)';
+    visBtn.disabled = false;
+    visEl.hidden = false;
+  }
+  visBtn.addEventListener('click', function () {
+    if (visBusy || !ready) return;
+    var want = !tba;
+    visBusy = true; visBtn.disabled = true; visBtn.textContent = want ? 'Hiding...' : 'Showing...';
+    call('reg.admin.tba', { on: want }).then(function (j) {
+      visBusy = false;
+      if (j && j.result === 'ok' && typeof j.tba === 'boolean') { paintVis(j.tba); toast(j.tba ? 'Guests now see "To be announced".' : 'Guests can now see the list.'); }
+      else if (j && j.message === 'not allowed') gate('This is not the private editing link.');
+      else { paintVis(tba); toast('That did not work. Please try again.'); }
+    }, function () { visBusy = false; paintVis(tba); toast('That did not work. Check your connection.'); });
+  });
 
   // ---- saving: the whole list, a moment after the last change
   // Typing in one box is one step to undo, however many times it saves on the way. Anything else

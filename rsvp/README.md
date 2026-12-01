@@ -159,3 +159,4 @@ Version 9: the editing page has Undo and Redo; up to 60 earlier versions of the 
 kept in a hidden tab of the Sheet, so the history is the same on any phone.
 Version 10: a gift can carry up to five links (column F, one per line) and a short description (column G);
 guests open them in a pop-up from "See the one we have in mind".
+Version 11: a "to be announced" switch on the editing page (cell H1 of the tab holds TBA while the list is hidden from guests).

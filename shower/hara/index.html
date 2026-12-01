@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap">
-<link rel="stylesheet" href="edit.css?v=3">
+<link rel="stylesheet" href="edit.css?v=4">
 </head>
 <body>
 <div class="statusbar">
@@ -22,6 +22,10 @@
   <button class="histbtn redo" type="button" id="redo" disabled>Redo<i aria-hidden="true"></i></button>
 </div>
 <main class="wrap">
+  <div class="vis" id="vis" hidden>
+    <p id="vis-text"></p>
+    <button class="btn" type="button" id="vis-btn"></button>
+  </div>
   <header class="head">
     <p class="lead-in">Your editing page</p>
     <h1 class="title">Gift Registry</h1>
@@ -41,6 +45,6 @@
 </main>
 <div class="toast" id="toast" hidden><span id="toast-text"></span><button type="button" id="toast-undo">Undo</button></div>
 <noscript><p class="gate">This page needs JavaScript.</p></noscript>
-<script src="edit.js?v=4"></script>
+<script src="edit.js?v=5"></script>
 </body>
 </html>

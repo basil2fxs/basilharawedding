@@ -71,6 +71,9 @@ img{max-width:100%}
 .again{appearance:none;-webkit-appearance:none;background:none;border:0;border-radius:0;cursor:pointer;color:var(--olive);
   font-style:italic;font-weight:300;font-size:.9rem;letter-spacing:.08em;line-height:1.4;text-wrap:balance;
   min-height:2.75rem;margin-top:.5rem;padding:.3rem .4rem}
+.tba{font-style:italic;font-weight:300;font-size:1.05rem;letter-spacing:.18em;padding-left:.18em;margin-top:1rem}
+/* until the hosts open the list, only the heading and that one line show */
+.is-tba .lead-in,.is-tba .how,.is-tba .again,.is-tba .list-wrap,.is-tba .live,.is-tba .notice{display:none}
 .again u{font-weight:400;text-decoration-thickness:1px;text-underline-offset:.22em}
 
 /* ---- the note that confirms a choice */

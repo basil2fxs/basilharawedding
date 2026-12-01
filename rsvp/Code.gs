@@ -30,7 +30,7 @@
 // (/shower/hara) can rename, add, remove and reorder gifts and headings through "reg.admin...." calls.
 // Version 9 (2 Dec 2026): the editing page has Undo and Redo. The history of the list is kept in a hidden
 // tab of the Sheet, so it is there on any phone and after the page is closed.
-var VERSION = 10;
+var VERSION = 11;
 
 var BACKUP_NAME = 'Wedding RSVPs.csv';
 var FALLBACK_BACKUP_NAME = 'Wedding RSVPs (form fallback).csv';
@@ -256,9 +256,11 @@ function registry_(data) {
   if (data.k !== REG_KEY) return { result: 'error', message: 'not from the website' };
   var device = String(data.d || '');
   if (!/^[a-z0-9]{8,40}$/.test(device)) return { result: 'error', message: 'bad device' };
+  if (data.a.indexOf('reg.admin.') === 0) return regAdmin_(data);
+  // "To be announced": until the hosts open the list, guests are told nothing about it and cannot choose
+  if (regTba_()) return data.a === 'reg.list' ? { result: 'ok', tba: true, items: [] } : { result: 'error', message: 'closed', tba: true, items: [] };
   if (data.a === 'reg.list') return { result: 'ok', items: regView_(regState_(), device) };
   if (data.a === 'reg.find') return regFind_(data, device);
-  if (data.a.indexOf('reg.admin.') === 0) return regAdmin_(data);
   if (data.a !== 'reg.claim' && data.a !== 'reg.release') return { result: 'error', message: 'unknown' };
 
   var id = String(data.id || '');
@@ -433,12 +435,13 @@ function regAdmin_(data) {
   if (parseInt(cache.get(slot) || '0', 10) > 30) return { result: 'error', message: 'busy' };   // too many wrong keys lately
   if (!regAdminOk_(data.t)) { bump_(cache, slot, 660); return { result: 'error', message: 'not allowed' }; }
   var what = String(data.a).slice('reg.admin.'.length);
-  if (['list', 'save', 'undo', 'redo'].indexOf(what) < 0) return { result: 'error', message: 'unknown' };
+  if (['list', 'save', 'undo', 'redo', 'tba'].indexOf(what) < 0) return { result: 'error', message: 'unknown' };
 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return { result: 'error', message: 'busy' };
   try {
     var rows = regLoad_(true), now = regSnap_(rows), h = regHist_(), touched = false, stale = false, next = null;
+    if (what === 'tba') regTba_(!!data.on);
     // The history's current entry must be the list as it stands. If it is not (first use, or the Sheet was
     // edited by hand), what is there now becomes the newest entry.
     if (!h.list.length) { h.list = [now]; h.p = 0; touched = true; }
@@ -466,12 +469,28 @@ function regAdmin_(data) {
     if (touched) regHistWrite_(h);
     SpreadsheetApp.flush();
     cache.put('reg:rows2', JSON.stringify(rows), 20);
-    return { result: stale ? 'stale' : 'ok', rev: regRev_(rows), undo: h.p > 0, redo: h.p < h.list.length - 1, items: rows.map(function (x) {
+    return { result: stale ? 'stale' : 'ok', rev: regRev_(rows), tba: regTba_(), undo: h.p > 0, redo: h.p < h.list.length - 1, items: rows.map(function (x) {
       return x.h ? { head: true, name: x.name } : { id: x.id, name: x.name, links: x.u, link: x.u[0] || '', desc: x.n || '', taken: !!x.t };
     }) };
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---- "To be announced": the hosts' switch for showing the list to guests
+// Cell H1 of the gifts tab holds "TBA" while the list is hidden. The editing page flips it; clearing the
+// cell by hand shows the list too. Nothing else about the list changes while it is hidden.
+function regTba_(set) {
+  var cache = CacheService.getScriptCache();
+  if (set === undefined) { var hit = cache.get('reg:tba'); if (hit === '1' || hit === '0') return hit === '1'; }
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REG_TAB), on = false;
+  if (sh) {
+    var cell = sh.getRange(1, 8, 1, 1);
+    if (set === undefined) on = String(cell.getValues()[0][0] || '').trim().toUpperCase() === 'TBA';
+    else { cell.setValues([[set ? 'TBA' : '']]); on = !!set; }
+  }
+  cache.put('reg:tba', on ? '1' : '0', 20);
+  return on;
 }
 
 // ---- the list's history, for Undo and Redo on the editing page
