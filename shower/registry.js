@@ -14,7 +14,7 @@
   var sheet = $('sheet'), sheetTitle = $('sheet-title'), sheetEyebrow = $('sheet-eyebrow'), sheetMsg = $('sheet-msg');
   var form = $('claim-form'), nameField = $('name-field'), nameInput = $('guest-name'), nameHint = $('name-hint'), okBtn = $('sheet-ok'), cancelBtn = $('sheet-cancel');
   var HINT_CLAIM = 'Your name stays private. Other guests only see that the gift is taken.';
-  var HINT_FIND = 'Type your name the way you did when you chose. Your gift will then show Undo beside it.';
+  var HINT_FIND = 'Type your name the way you did when you chose. Each gift you chose will then show Undo beside it, and you can pick others.';
 
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -157,12 +157,12 @@
     mode = m; current = it; opener = from || null;
     say('');
     nameField.className = 'field';
-    sheetTitle.textContent = m === 'find' ? 'Find your gift' : it.name;
+    sheetTitle.textContent = m === 'find' ? 'Undo or change a choice' : it.name;
     if (m === 'claim' || m === 'find') {
-      sheetEyebrow.textContent = m === 'find' ? 'Already chose a gift?' : 'You are choosing';
+      sheetEyebrow.textContent = m === 'find' ? 'First, find your gifts' : 'You are choosing';
       nameHint.textContent = m === 'find' ? HINT_FIND : HINT_CLAIM;
       nameField.hidden = false; okBtn.hidden = false;
-      okBtn.textContent = m === 'find' ? 'Find my gift' : 'Save my choice'; cancelBtn.textContent = 'Cancel';
+      okBtn.textContent = m === 'find' ? 'Find my gifts' : 'Save my choice'; cancelBtn.textContent = 'Cancel';
       nameInput.value = store.get('hs.name') || '';
     } else {
       sheetEyebrow.textContent = 'Give this gift back?';
@@ -211,7 +211,7 @@
       var r = j && j.result;
       if (finding && r === 'ok') {
         closeSheet();
-        notice(j.found === 1 ? 'Found your gift. Tap Undo beside it to give it back.' : 'Found your ' + j.found + ' gifts. Tap Undo beside one to give it back.');
+        notice(j.found === 1 ? 'Found your gift. Tap Undo beside it to give it back.' : 'Found your ' + j.found + ' gifts. Tap Undo beside any you want to give back.');
         var mine = listEl.querySelector('.is-mine');
         if (mine) mine.scrollIntoView({ block: 'center', behavior: 'smooth' });
       } else if (finding && r === 'none') {
@@ -219,12 +219,12 @@
         say('No gift is saved under that name. Please check the spelling you used.');
       } else if (r === 'ok') {
         closeSheet();
-        notice(claiming ? 'Thank you, ' + name + '. ' + it.name + ' is saved for you.' : it.name + ' is back on the list for someone else.', !claiming);
+        notice(claiming ? 'Thank you, ' + name + '. ' + it.name + ' is saved for you. You can choose more, or tap Undo to give one back.' : it.name + ' is back on the list. You can choose another.', !claiming);
         noticeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       } else if (r === 'taken') {
         onlyClose('Someone has just chosen this one. Please pick another gift.');
       } else if (r === 'limit') {
-        onlyClose('You have already chosen five gifts. Give one back to choose another.');
+        onlyClose('You have chosen five gifts, which is the most one guest can hold. Give one back to choose another.');
       } else if (r === 'gone') {
         onlyClose('This gift is no longer on the list.');
       } else if (j && (j.message === 'busy' || j.message === 'too many')) {

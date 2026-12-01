@@ -67,8 +67,8 @@ img{max-width:100%}
 .title span{display:block}
 .how{font-style:italic;font-weight:300;font-size:.95rem;letter-spacing:.1em;max-width:21rem;margin-top:.9rem;text-wrap:balance}
 .how em{font-weight:400}
-.textlink{appearance:none;-webkit-appearance:none;background:none;border:0;cursor:pointer;min-height:2.75rem;margin-top:.35rem;padding:0 .4rem;
-  font-style:italic;font-weight:300;font-size:.88rem;letter-spacing:.1em;color:var(--olive);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.again{font-style:italic;font-weight:300;font-size:.9rem;letter-spacing:.12em;margin-top:1.5rem}
+.head .btn{margin-top:.45rem;min-height:2.9rem;padding-left:calc(1rem + .2em);padding-right:1rem}
 
 /* ---- the note that confirms a choice */
 .notice{text-align:center;background:var(--blush);padding:.8rem 1rem;font-style:italic;font-size:1rem;letter-spacing:.03em;text-wrap:balance;color:#6b3550}
