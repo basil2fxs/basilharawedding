@@ -21,7 +21,10 @@
 // for several households. Opening the URL shows "v": 3 so a redeploy can be checked from outside.
 // Version 4 (same night): plain text alone does not stop a leading "=" from being read as a formula,
 // so any value starting with "=" is written with Sheets' quote prefix (hidden, the cell holds the text).
-var VERSION = 4;
+// Version 5 (1 Dec 2026): the gift registry for Hara's bridal shower (basilharawedding.com/shower) lives at the
+// bottom of this file. Its calls carry "a": "reg...." and are answered before the reply code below is reached,
+// which is otherwise unchanged.
+var VERSION = 5;
 
 var BACKUP_NAME = 'Wedding RSVPs.csv';
 var FALLBACK_BACKUP_NAME = 'Wedding RSVPs (form fallback).csv';
@@ -92,6 +95,8 @@ function throttle_(data) {
 
 // ---------------------------------------------------------------- the endpoint
 function doPost(e) {
+  var reg = registryCall_(e);                    // the bridal shower gift registry (bottom of this file)
+  if (reg) return reg;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return json_({ result: 'error', message: 'busy' });   // never write without the lock; the site retries
   try {
@@ -205,4 +210,131 @@ function installTriggers() {
     .atHour(20)
     .create();
   backupResponses();
+}
+
+// ---------------------------------------------------------------- Hara's bridal shower gift registry
+// The page at basilharawedding.com/shower lists the gifts in the "Bridal shower gifts" tab of this Sheet.
+// A guest taps Choose, gives a name, and the row is marked as theirs; everyone else's page shows it as
+// taken within seconds, so no gift is bought twice. The page is told only "taken" or "free": names never
+// leave the Sheet.
+//
+// To change the list, edit the tab: type a new gift in column A of a new row, reword a gift, delete a row.
+// To free a gift by hand, clear its "Chosen by" cell. To mark one as taken by hand, type a name there.
+// Changes show on the page within about 20 seconds. Columns D and E (hidden) are the page's own notes.
+var REG_TAB = 'Bridal shower gifts';
+var REG_HEADER = ['Gift', 'Chosen by', 'When', 'Device', 'Id'];
+var REG_KEY = 'ca0b274819efb40d0340ea2963d6dcc7';       // sent by the page; visible in its source, so not a secret (see SITE_KEY)
+var REG_LIMITS = { device_hour: 30, all_10min: 300, held: 5 };
+var REG_SEED = ['Set of double wall glass coffee mugs', 'Throw Blankets', 'Water jug', 'Flower vase',
+                'Bathroom handtowels', 'Kitchen towels', 'Cheese board', 'Platers or salad bowls',
+                'Front door mat', 'Oven mits', 'Matching Aprons', 'Baking utensils',
+                'Food Storage containers', 'Bedside table lamps'];
+var REG_ID = /^g[a-z0-9]{6,12}$/;
+
+// A registry call is JSON with "a": "reg.list" | "reg.claim" | "reg.release". Anything else is a wedding reply.
+function registryCall_(e) {
+  var data;
+  try { data = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { return null; }
+  if (!data || typeof data.a !== 'string' || data.a.indexOf('reg.') !== 0) return null;
+  try { return json_(registry_(data)); }
+  catch (err2) { return json_({ result: 'error', message: 'registry' }); }
+}
+
+function registry_(data) {
+  if (data.k !== REG_KEY) return { result: 'error', message: 'not from the website' };
+  var device = String(data.d || '');
+  if (!/^[a-z0-9]{8,40}$/.test(device)) return { result: 'error', message: 'bad device' };
+  if (data.a === 'reg.list') return { result: 'ok', items: regView_(regState_(), device) };
+  if (data.a !== 'reg.claim' && data.a !== 'reg.release') return { result: 'error', message: 'unknown' };
+
+  var id = String(data.id || '');
+  if (!REG_ID.test(id)) return { result: 'error', message: 'bad id' };
+  var name = String(data.name == null ? '' : data.name).replace(/\s+/g, ' ').trim();
+  if (data.a === 'reg.claim' && (name.length < 1 || name.length > 60)) return { result: 'error', message: 'name' };
+
+  var cache = CacheService.getScriptCache();
+  if (bump_(cache, 'rga:' + Math.floor(Date.now() / 600000), 660) > REG_LIMITS.all_10min) return { result: 'error', message: 'busy' };
+  var hour = Utilities.formatDate(new Date(), 'Australia/Perth', 'yyyyMMddHH');
+  if (bump_(cache, 'rgd:' + device + ':' + hour, 3700) > REG_LIMITS.device_hour) return { result: 'error', message: 'too many' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { result: 'error', message: 'busy' };
+  try {
+    var rows = regLoad_(true), row = null, held = 0;
+    rows.forEach(function (x) { if (x.id === id) row = x; if (x.t && x.d === device) held++; });
+    if (!row) return { result: 'gone', items: regView_(rows, device) };            // the gift was removed from the list
+    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REG_TAB);
+
+    if (data.a === 'reg.claim') {
+      if (row.t && row.d !== device) return { result: 'taken', items: regView_(rows, device) };   // someone was first
+      if (!row.t && held >= REG_LIMITS.held) return { result: 'limit', items: regView_(rows, device) };
+      sh.getRange(row.r, 2).setNumberFormat('@');
+      sh.getRange(row.r, 4).setNumberFormat('@');
+      sh.getRange(row.r, 2, 1, 3).setValues([[s_(name), new Date(), device]]);
+      row.t = 1; row.d = device;
+    } else {
+      if (row.t && row.d !== device) return { result: 'error', message: 'not yours', items: regView_(rows, device) };
+      if (row.t) { sh.getRange(row.r, 2, 1, 3).clearContent(); row.t = 0; row.d = ''; }
+    }
+    SpreadsheetApp.flush();
+    cache.put('reg:rows', JSON.stringify(rows), 20);
+    return { result: 'ok', items: regView_(rows, device) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// What a page may know: the gifts, which are taken, and which of them this device chose. No names.
+function regView_(rows, device) {
+  return rows.map(function (x) { return { id: x.id, name: x.name, taken: !!x.t, mine: !!x.t && x.d === device }; });
+}
+
+// The list, from the cache when it is under 20 seconds old (the page asks every few seconds).
+function regState_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('reg:rows');
+  if (hit) { try { return JSON.parse(hit); } catch (err) {} }
+  var rows = regLoad_(false);
+  if (!rows) {                                   // the tab or an id has to be written first: only under the lock
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(20000)) return [];
+    try { rows = regLoad_(true); SpreadsheetApp.flush(); } finally { lock.releaseLock(); }
+  }
+  cache.put('reg:rows', JSON.stringify(rows), 20);
+  return rows;
+}
+
+// Reads the tab. With canWrite (the caller holds the lock) it also creates the tab on first use and gives
+// an id to any gift typed in by hand; without it, it returns null when such a write is needed.
+function regLoad_(canWrite) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(REG_TAB);
+  if (!sh) {
+    if (!canWrite) return null;
+    sh = ss.insertSheet(REG_TAB, ss.getNumSheets());          // last tab, so "Responses" stays first
+    sh.getRange(1, 1, 1, REG_HEADER.length).setValues([REG_HEADER]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange(2, 1, REG_SEED.length, 1).setValues(REG_SEED.map(function (g) { return [g]; }));
+    sh.getRange('B:B').setNumberFormat('@');
+    sh.getRange('C:C').setNumberFormat('d mmm yyyy, h:mm am/pm');
+    sh.setColumnWidth(1, 300); sh.setColumnWidth(2, 220); sh.setColumnWidth(3, 170);
+    sh.hideColumns(4, 2);
+  }
+  var last = sh.getLastRow();
+  var vals = last > 1 ? sh.getRange(2, 1, last - 1, REG_HEADER.length).getValues() : [];
+  var rows = [], seen = {};
+  for (var i = 0; i < vals.length; i++) {
+    var gift = String(vals[i][0] == null ? '' : vals[i][0]).replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!gift) continue;
+    var id = String(vals[i][4] || '').trim();
+    if (!REG_ID.test(id) || seen[id]) {
+      if (!canWrite) return null;
+      do { id = 'g' + Utilities.getUuid().replace(/-/g, '').slice(0, 8); } while (seen[id]);
+      sh.getRange(i + 2, 5).setNumberFormat('@').setValue(id);
+    }
+    seen[id] = true;
+    rows.push({ r: i + 2, id: id, name: gift, t: String(vals[i][1] == null ? '' : vals[i][1]).trim() ? 1 : 0,
+                d: String(vals[i][3] || '').trim() });
+  }
+  return rows;
 }

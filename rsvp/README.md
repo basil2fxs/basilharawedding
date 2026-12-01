@@ -113,7 +113,7 @@ What an attacker can reach, and what stops them:
   for it; a determined attacker can mint tokens, which is why the global limit exists. Over the
   limit the site shows "Not sent yet" with Try again and Send by email, so a real guest is never
   lost, only delayed.
-- **The endpoint never returns data.** Opening it shows "RSVP endpoint is live" and nothing else.
+- **The endpoint never returns guest data.** Opening it shows "RSVP endpoint is live" and nothing else.
   The Sheet, the CSV and the Form responses are private to Basil's Google account. Nothing on the
   website reads guest data back, so there is no anonymous path to anyone's details. The only
   public data is what Basil chose to publish (bank details, the album folder).
@@ -143,3 +143,9 @@ next to the Sheet in Drive. If it ever stops (for example after the Sheet is
 copied or the triggers are deleted), open the Sheet, Extensions, Apps Script, run
 `installTriggers` once and approve the permission prompt.
 
+## Gift list at /shower
+
+A separate, unlisted page (`shower/`, not linked from the site, hidden from search engines) uses the
+same script for a small gift list: calls marked `"a": "reg...."` are answered by the registry section
+at the bottom of `Code.gs` before the reply code is reached. The list lives in its own tab of the
+Sheet. The page is only ever told which gifts are taken, never by whom. Version 5, 1 Dec 2026.
