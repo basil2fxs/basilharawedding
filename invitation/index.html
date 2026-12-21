@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-kwH2LzcpFVQbgSmIFspFtU6Pb7fSNEjDECVSeyFh4G0=' 'sha256-vuvxLXz1vImBhvIAOTG4EB7rIyJHX9pMgWHtbcOJSGI=' 'sha256-B2p1ABEqrFNOLMTygHdjF67HW5VzjPApHArsJXT9qbo='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com https://docs.google.com; manifest-src 'self'; media-src 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-kwH2LzcpFVQbgSmIFspFtU6Pb7fSNEjDECVSeyFh4G0=' 'sha256-vuvxLXz1vImBhvIAOTG4EB7rIyJHX9pMgWHtbcOJSGI=' 'sha256-YkQSEayvtz9K8FBWTX4VfcrejCMxV/8ESW6EfpxLxH0='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com https://docs.google.com; manifest-src 'self'; media-src 'none'; upgrade-insecure-requests">
 <meta name="theme-color" content="#FDFBF7">
 <meta name="color-scheme" content="light only">
 <meta name="description" content="Join Basil and Hara at their wedding ceremony on the 27th of February 2027">
@@ -546,6 +546,13 @@ html.is-sealed .env-flap, html.is-sealed .letter, html.is-sealed .grow{ will-cha
 .rsvp-wrap.is-sending form{ opacity:0; transition:opacity 320ms var(--ease-fade); pointer-events:none; }
 .rsvp-wrap.is-done form{ display:none; }
 .rsvp-wrap.is-done .rsvp-done{ display:block; }
+.sending-note{ display:none; margin:14px 0 0; font-size:15px; font-style:italic; color:var(--ink-strong); animation:notepulse 1.6s ease-in-out infinite; }
+.submit .btn:disabled + .sending-note{ display:block; }
+@keyframes notepulse{ 0%,100%{opacity:1} 50%{opacity:.45} }
+.done-got{ margin:22px auto 0; max-width:26rem; padding:14px 18px; border:.75px solid var(--gold-soft); border-radius:3px; }
+.done-got .caps-sm{ margin:0 0 8px; }
+.done-summary{ list-style:none; margin:0; padding:0; font-size:16px; line-height:1.5; color:var(--ink-strong); }
+.done-again{ display:block; margin:18px auto 0; background:none; border:0; padding:6px; font:inherit; font-size:14px; color:var(--ink); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 @media (min-width: 760px){
   .rsvp-dlg[open]{ display:grid; place-items:center; }
   .rsvp-card{
@@ -1426,7 +1433,7 @@ html.js .band .orn.cue-over{ opacity:0; }
                 <label class="lbl" for="en-msg">A message <small>(optional)</small></label>
                 <textarea id="en-msg" name="message" rows="2" maxlength="1000"></textarea>
               </div>
-              <div class="submit" style="--i:8"><button class="btn" type="submit" data-label="Send" data-wait="Sending...">Send</button></div>
+              <div class="submit" style="--i:8"><button class="btn" type="submit" data-label="Send" data-wait="Sending...">Send</button><p class="sending-note" role="status">Sending your reply. Please keep this page open.</p></div>
               <p class="rsvp-err" role="alert">A few details are missing. The fields are marked in red.</p>
             </form>
             <div class="rsvp-fail" tabindex="-1">
@@ -1439,7 +1446,9 @@ html.js .band .orn.cue-over{ opacity:0; }
               <span class="done-rule" aria-hidden="true"></span>
               <p class="script-line">Thank you</p>
               <p class="lede">Your reply has reached us. We cannot wait to celebrate with you.</p>
+              <div class="done-got" hidden><p class="caps-sm">We received</p><ul class="done-summary"></ul></div>
               <button class="btn btn-ghost" type="button" data-close>Close</button>
+              <button class="done-again" type="button" data-reply-again>Replying for another invitation?</button>
             </div>
           </div>
         </div>
@@ -1646,7 +1655,7 @@ html.js .band .orn.cue-over{ opacity:0; }
                 <label class="lbl" for="el-msg">Ένα μήνυμα για εμάς <small>(προαιρετικό)</small></label>
                 <textarea id="el-msg" name="message" rows="2" maxlength="1000"></textarea>
               </div>
-              <div class="submit" style="--i:8"><button class="btn" type="submit" data-label="Αποστολή απάντησης" data-wait="Αποστολή...">Αποστολή απάντησης</button></div>
+              <div class="submit" style="--i:8"><button class="btn" type="submit" data-label="Αποστολή απάντησης" data-wait="Αποστολή...">Αποστολή απάντησης</button><p class="sending-note" role="status">Αποστέλλουμε την απάντησή σας. Παρακαλούμε μην κλείσετε τη σελίδα.</p></div>
               <p class="rsvp-err" role="alert">Λείπουν κάποια στοιχεία. Δείτε τα πεδία με κόκκινο.</p>
             </form>
             <div class="rsvp-fail" tabindex="-1">
@@ -1659,7 +1668,9 @@ html.js .band .orn.cue-over{ opacity:0; }
               <span class="done-rule" aria-hidden="true"></span>
               <p class="script-line">Ευχαριστούμε</p>
               <p class="lede">Λάβαμε την απάντησή σας. Ανυπομονούμε να γιορτάσουμε μαζί σας!</p>
+              <div class="done-got" hidden><p class="caps-sm">Λάβαμε</p><ul class="done-summary"></ul></div>
               <button class="btn btn-ghost" type="button" data-close>Κλείσιμο</button>
+              <button class="done-again" type="button" data-reply-again>Απαντάτε για άλλο προσκλητήριο;</button>
             </div>
           </div>
         </div>
@@ -2743,6 +2754,30 @@ function markReplied(lang){
   var root = $('.lang-root.lang-' + lang), cta = root ? $('.rsvp-cta', root) : null; if (cta) cta.classList.add('is-done');
   var jump = $('.rsvp-jump'); if (jump){ jump.classList.add('is-done'); $$('span[data-done]', jump).forEach(function(sp){ sp.textContent = sp.getAttribute('data-done'); }); }
 }
+var DONE_KEY = 'bh.rsvp.done';
+function replyLines(p){ return (p.guests || []).map(function(g){ return g.name + ' - ' + g.attending + (g.count && g.events ? ', ' + g.events : ''); }); }
+function showReceived(wrap, lines){
+  var box = wrap && $('.done-got', wrap), ul = box && $('.done-summary', box); if (!ul) return;
+  ul.innerHTML = ''; (lines || []).forEach(function(s){ var li = document.createElement('li'); li.textContent = s; ul.appendChild(li); });
+  box.hidden = !(lines && lines.length);
+}
+function rememberReply(p, wrap){
+  var lines = replyLines(p);
+  try { localStorage.setItem(DONE_KEY, JSON.stringify({ lines: lines })); } catch(e){}
+  showReceived(wrap, lines);
+}
+(function(){
+  var r = null; try { r = JSON.parse(localStorage.getItem(DONE_KEY) || 'null'); } catch(e){}
+  if (!r || !r.lines || !r.lines.length) return;
+  ['en', 'el'].forEach(function(l){ markReplied(l); var w = $('#' + l + '-rsvp-dlg .rsvp-wrap'); if (w){ w.classList.add('is-done'); showReceived(w, r.lines); } });
+})();
+document.addEventListener('click', function(e){
+  if (!e.target.closest('[data-reply-again]')) return;
+  try { localStorage.removeItem(DONE_KEY); } catch(x){}
+  var l = html.getAttribute('data-lang') === 'el' ? 'el' : 'en';
+  if (location.hash !== '#' + l) location.hash = l;
+  location.reload();
+});
 var sendingNow = false;
 // send one reply from one card: "Sending..." while we wait, thank-you only on a confirmed "ok",
 // otherwise the not-sent block with Try again / Send by email; the reply stays saved on the device
@@ -2756,6 +2791,7 @@ function sendPayload(form, payload, fromPending){
   deliver(payload).then(function(){
     sendingNow = false;
     Pending.remove(payload.id);
+    rememberReply(payload, wrap);
     if (btn){ btn.disabled = false; btn.textContent = btn.getAttribute('data-label') || btn.textContent; }
     Sfx.paper(0.045, 0.8);
     wrap.classList.add('is-sending');
@@ -2799,7 +2835,7 @@ function retryPending(){
   (function next(){
     if (i >= list.length){ retrying = false; return; }
     var p = list[i++];
-    deliver(p).then(function(){ Pending.remove(p.id); markReplied(p.language); }, function(){}).then(next);
+    deliver(p).then(function(){ Pending.remove(p.id); markReplied(p.language); rememberReply(p, $('#' + p.language + '-rsvp-dlg .rsvp-wrap')); }, function(){}).then(next);
   })();
 }
 setTimeout(retryPending, 2500);
