@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; upgrade-insecure-requests">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F8F8F7">
@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap">
-<link rel="stylesheet" href="registry.css?v=13">
+<link rel="stylesheet" href="registry.css?v=14">
 </head>
 <body>
 <main class="page">
@@ -32,61 +32,29 @@
     <img src="invite.jpg?v=3" width="1206" height="1711" fetchpriority="high" decoding="async" alt="Invitation. Kindly join us for a bridal shower celebrating bride-to-be Hara, Saturday 30 January 2027 at 3:00 pm.">
   </figure>
   <div class="body">
-    <a class="jump" id="jump" href="#registry"><span>Gift registry below</span><i aria-hidden="true"></i></a>
+    <a class="jump" id="jump" href="#gift"><span>A gift for the bride-to-be</span><i aria-hidden="true"></i></a>
 
-    <header class="head" id="registry">
+    <header class="head" id="gift">
       <img class="sprig" src="sprig-top.jpg" width="1014" height="122" alt="" decoding="async">
-      <p class="lead-in">Should you wish, a few ideas</p>
-      <h1 class="title">Gift <span>Registry</span></h1>
-      <p class="tba" id="tba" hidden>To be announced</p>
-      <p class="how">Tap <em>Choose</em> to pick your gift. It then shows as taken.</p>
-      <button class="again" type="button" id="find">Already chose? <u>Undo or change it</u></button>
+      <h1 class="title gift-title">A Gift for <span>the Bride-to-Be 🤍</span></h1>
     </header>
 
-    <p class="notice" id="notice" role="status" aria-live="polite" hidden></p>
-
-    <section class="list-wrap" aria-label="Gifts">
-      <p class="count" id="count">Loading the list...</p>
-      <ul class="gifts" id="gifts"></ul>
-      <div class="fail" id="fail" hidden>
-        <p>The list did not load. Please check your connection.</p>
-        <button class="btn" type="button" id="retry">Try again</button>
+    <section class="gift" aria-label="A gift for the bride-to-be">
+      <p>For those who wish to spoil the bride with a gift, we are organising a group collection towards a quality kitchen mixer and some other kitchen essentials to help her get started in married life.</p>
+      <p>If you would like to contribute, bank transfers are welcome by January 28th, allowing us to organise and purchase the gifts ahead of the celebration.</p>
+      <p>Thank you for helping us spoil our bride-to-be! 🤍</p>
+      <div class="bank">
+        <p class="bank-name">Irene Kontorinis</p>
+        <!-- BANK DETAILS: type the two numbers between the tags on the next two lines, nothing else. Until both are filled in, guests see the invitation only. -->
+        <p>BSB: <span class="num" id="bsb"></span></p>
+        <p>Account number: <span class="num" id="acc"></span></p>
       </div>
     </section>
 
     <footer class="foot">
-      <p class="live" id="live"><i aria-hidden="true"></i><span id="live-text">This list updates by itself</span></p>
       <img class="sprig" src="sprig-bottom.jpg" width="1038" height="194" alt="" loading="lazy" decoding="async">
     </footer>
   </div>
 </main>
-
-<div class="sheet" id="sheet" hidden>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
-    <p class="sheet-eyebrow" id="sheet-eyebrow">You are choosing</p>
-    <h2 id="sheet-title"></h2>
-    <form id="claim-form" novalidate>
-      <div class="field" id="name-field">
-        <label for="guest-name">Your full name</label>
-        <input id="guest-name" name="name" type="text" maxlength="60" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="done">
-        <p class="hint" id="name-hint">Private. Hara does not see who chooses what.</p>
-      </div>
-      <p class="sheet-msg" id="sheet-msg" role="alert" hidden></p>
-      <button class="btn primary" type="submit" id="sheet-ok">Save</button>
-      <button class="btn ghost" type="button" id="sheet-cancel">Cancel</button>
-    </form>
-  </div>
-</div>
-<div class="sheet" id="info" hidden>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="info-title">
-    <p class="sheet-eyebrow" id="info-eyebrow">The one we have in mind</p>
-    <h2 id="info-title"></h2>
-    <p class="info-desc" id="info-desc" hidden></p>
-    <div class="info-links" id="info-links" hidden></div>
-    <button class="btn ghost" type="button" id="info-close">Back to the list</button>
-  </div>
-</div>
-<noscript><p class="noscript">This page needs JavaScript to show the gift list.</p></noscript>
-<script src="registry.js?v=13"></script>
 </body>
 </html>
