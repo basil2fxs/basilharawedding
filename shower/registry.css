@@ -172,8 +172,8 @@ img{max-width:100%}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
 /* A gift for the bride-to-be (22 Dec 2026): the group gift, in place of the registry. Same lettering as the invite. Until both bank numbers
-   are typed into the page, the whole section stays hidden and guests see the invitation only. */
-.body:has(.num:empty){display:none}
+   are typed into the page, only the bank box (name, BSB, account) stays hidden; the message shows (his ask, 22 Dec). */
+.bank:has(.num:empty){display:none}
 .gift-title{font-size:clamp(1.4rem,6.6vw,2rem);letter-spacing:.1em;padding-left:.1em;margin-top:.9rem}
 .gift{display:flex;flex-direction:column;align-items:center;gap:1.05rem;text-align:center;color:var(--olive)}
 .gift p{font-weight:300;font-size:1.02rem;line-height:1.7;letter-spacing:.03em;max-width:26rem;text-wrap:pretty}
