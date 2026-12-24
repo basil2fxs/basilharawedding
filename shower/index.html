@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; connect-src https://docs.google.com; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; upgrade-insecure-requests">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#F8F8F7">
@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap">
-<link rel="stylesheet" href="registry.css?v=17">
+<link rel="stylesheet" href="registry.css?v=18">
 </head>
 <body>
 <main class="page">
@@ -32,6 +32,8 @@
     <img src="invite.jpg?v=3" width="1206" height="1711" fetchpriority="high" decoding="async" alt="Invitation. Kindly join us for a bridal shower celebrating bride-to-be Hara, Saturday 30 January 2027 at 3:00 pm.">
   </figure>
   <div class="body">
+    <button class="rsvp-open" id="rsvp-open" type="button"><span>RSVP</span></button>
+
     <section class="expect" aria-labelledby="expect-title">
       <h2 class="expect-title" id="expect-title">What to Expect</h2>
       <p>Bridesmaid-organised games, afternoon tea, drinks and a little something from the bride to take to your home</p>
@@ -67,5 +69,27 @@
     </footer>
   </div>
 </main>
+<dialog class="rsvp-dlg" id="rsvp" aria-labelledby="rsvp-h">
+  <div class="rsvp-card">
+    <button class="rsvp-x" type="button" data-rsvp-close aria-label="Close">&times;</button>
+    <form id="rsvp-form" novalidate>
+      <h2 class="rsvp-h" id="rsvp-h">RSVP</h2>
+      <p class="rsvp-sub">Saturday 30 January, 3:00&nbsp;pm<br>Kindly reply by 16 January</p>
+      <label class="rsvp-l" for="rsvp-name">Your name</label>
+      <input id="rsvp-name" name="name" type="text" maxlength="200" autocomplete="name">
+      <label class="rsvp-l" for="rsvp-contact">Phone or email</label>
+      <input id="rsvp-contact" name="contact" type="text" maxlength="200" autocomplete="tel" inputmode="text">
+      <p class="rsvp-hint">So we can reach you if needed</p>
+      <p class="rsvp-err" role="alert"></p>
+      <button class="rsvp-send" type="submit">Send</button>
+    </form>
+    <div class="rsvp-done" tabindex="-1">
+      <p class="rsvp-h">Thank you</p>
+      <p class="rsvp-sub">Your RSVP has been received.</p>
+      <button class="rsvp-send" type="button" data-rsvp-close>Close</button>
+    </div>
+  </div>
+</dialog>
+<script src="rsvp.js?v=1"></script>
 </body>
 </html>
