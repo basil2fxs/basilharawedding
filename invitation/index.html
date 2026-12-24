@@ -1192,6 +1192,7 @@ html.js .band .orn.cue-over{ opacity:0; }
 #en-countdown, #en-reception, #en-schedule, #en-travel, #en-rsvp, #en-gifts, #en-photos,
 #en-families, #en-party, .lang-root.lang-el, .nav-trigger, .rsvp-jump:not(.cer-jump), .lang-switch{display:none !important}
 .cer-note{margin-top:1.4em}
+.cer-by{margin-top:1.4em}
 /* RSVP pill, top centre */
 .cer-jump{left:0 !important; right:0; margin:0 auto; width:max-content}
 .cer-jump.is-done span::after{content:"  \2713"}
@@ -1326,6 +1327,7 @@ html.js .band .orn.cue-over{ opacity:0; }
       </div>
       <p class="when rv">Please arrive to be seated at 1:30&nbsp;pm<br>The ceremony will start at 1:45&nbsp;pm</p>
       <p class="lede rv cer-note">Following the ceremony, please wait outside the church to shower the newlyweds with rice as they make their exit</p>
+      <p class="caps rv cer-by">Kindly RSVP by Sunday 31 January 2027</p>
       <div class="details officiants-block rv">
         <span class="caps off-l">Officiated by</span>
         <p class="venue-name officiants">His Grace Bishop Elpidios of Perth<br>Geronda Makarios Souris<br>Archimandrite Kosmas Damianidis<br>Father Evan Battalis<br>Father Terry Gerovasilis</p>
@@ -3062,7 +3064,7 @@ $$('form.rsvp').forEach(function(form){
     <button class="cer-x" type="button" data-cer-close>Close</button>
     <form id="cer-form" novalidate>
       <h2 class="h-script" id="cer-h">RSVP</h2>
-      <p class="caps cer-sub">The ceremony, Saturday 27 February, 1:45 pm</p>
+      <p class="caps cer-sub">The ceremony, Saturday 27 February, 1:45 pm<br>Kindly reply by Sunday 31 January</p>
       <label class="cer-l" for="cer-names">Your name, and anyone coming with you</label>
       <input id="cer-names" name="names" type="text" maxlength="200" autocomplete="name" placeholder="Full names">
       <span class="cer-l">Joining us?</span>
